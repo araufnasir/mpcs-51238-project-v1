@@ -37,9 +37,30 @@ export const NOT_BUILT = "Not built yet";
 
 export type Route = { ok: true; title: string } | { ok: false; q: string };
 
+// Control characters (C0, DEL, C1, which includes tabs and newlines) become spaces.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+// Invisible and direction-changing characters are removed: zero-width, bidi embeddings, overrides and isolates, BOM.
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+// Half of a surrogate pair (not a real character; Postgres rejects it).
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/**
+ * The journey title as it will be stored: plain visible text on one line, at most MAX_LINE characters
+ * (counted as whole characters, so an emoji is never cut in half).
+ */
+export function cleanLine(raw: unknown): string {
+  const s = String(raw ?? "")
+    .replace(LONE_SURROGATE, "")
+    .replace(INVISIBLE, "")
+    .replace(CONTROL, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Array.from(s).slice(0, MAX_LINE).join("").trim();
+}
+
 /** The home box: an empty line starts the car journey; a car line starts it with that title; anything else isn't supported. */
 export function routeLine(raw: unknown): Route {
-  const line = String(raw ?? "").trim().slice(0, MAX_LINE);
+  const line = cleanLine(raw);
   if (!line) return { ok: true, title: DEFAULT_LINE };
   return carChain.matches(line) ? { ok: true, title: line } : { ok: false, q: line };
 }
