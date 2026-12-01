@@ -2,17 +2,24 @@
 
 import type { ChecklistItem, Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
 import { research } from "../research/buy.ts";
+import { choseUsed } from "./which.ts";
 
 function model(ctx: Ctx): StepModel {
-  const used = ctx.answer("condition") === "used";
+  const used = choseUsed(ctx);
   const avoidHaggling = ctx.answer("haggle") === "avoid";
-  const inspect = ctx.answer("inspect") === "yes";
+  const inspect = used && ctx.answer("inspect") === "yes";
 
-  const options = [
-    { id: "dealer", name: "A dealer" },
-    { id: "online", name: "An online retailer" },
-    ...(used ? [{ id: "private", name: "A private seller" }] : []),
-  ];
+  // New: a dealer or online. Used: a dealer, a certified pre-owned (CPO) program, or a private seller.
+  const options = used
+    ? [
+        { id: "dealer", name: "A used-car dealer" },
+        { id: "cpo", name: "Certified pre-owned" },
+        { id: "private", name: "A private seller" },
+      ]
+    : [
+        { id: "dealer", name: "A dealer" },
+        { id: "online", name: "An online retailer" },
+      ];
 
   const cells = {
     dealer: {
@@ -43,6 +50,45 @@ function model(ctx: Ctx): StepModel {
         why: "You can get written out-the-door quotes from several dealers and play them against each other.",
         factIds: ["ftc-out-the-door-in-writing"],
       },
+      price: {
+        rating: 4,
+        why: "A dealer usually asks more than a private seller for the same car, to cover its costs.",
+        factIds: ["private-vs-dealer-price"],
+      },
+      checked: {
+        rating: 2,
+        why: "A used-car dealer's own checks vary; the Buyers Guide tells you what's covered.",
+        factIds: ["ftc-buyers-guide-as-is"],
+      },
+    },
+    cpo: {
+      protect: {
+        rating: 5,
+        why: "The maker certifies the car after a factory-set inspection and typically backs it with a warranty.",
+        factIds: ["cpo-what-it-is"],
+      },
+      fees: {
+        rating: 2,
+        why: "It's sold through a dealer, so expect the same finance-office add-ons to turn down.",
+        factIds: ["ftc-addons-optional"],
+      },
+      check: {
+        rating: 4,
+        why: "It's been inspected to the maker's checklist, and you can still bring your own mechanic.",
+        factIds: ["cpo-what-it-is", "ftc-independent-inspection"],
+      },
+      hassle: { rating: 3, why: "A normal dealer purchase, with less risk to manage yourself.", factIds: [] },
+      negotiate: { rating: 3, why: "You can negotiate, but the certification itself is part of the price.", factIds: [] },
+      price: {
+        rating: 3,
+        why: "You pay for the certification: about $1,206 more on average than the same models uncertified.",
+        factIds: ["cpo-premium"],
+      },
+      checked: {
+        rating: 5,
+        why: "It comes already inspected to the maker's checklist.",
+        factIds: ["cpo-what-it-is"],
+      },
     },
     online: {
       protect: {
@@ -58,6 +104,7 @@ function model(ctx: Ctx): StepModel {
       },
       hassle: { rating: 5, why: "No haggling and no showroom: you order online and the car comes to you.", factIds: [] },
       negotiate: { rating: 1, why: "The listed price is the price; there's little room to negotiate.", factIds: [] },
+      price: { rating: 4, why: "The price is listed up front.", factIds: [] },
     },
     private: {
       protect: {
@@ -72,7 +119,13 @@ function model(ctx: Ctx): StepModel {
         factIds: ["ftc-independent-inspection", "nmvtis-purpose-providers"],
       },
       hassle: { rating: 2, why: "You handle the title, payment and paperwork yourself.", factIds: [] },
-      negotiate: { rating: 5, why: "You negotiate directly with the owner, with no dealer markup or finance office in between.", factIds: [] },
+      negotiate: { rating: 5, why: "You negotiate directly with the owner, with no finance office in between.", factIds: [] },
+      price: {
+        rating: 5,
+        why: "Private sellers have no showroom or staff to pay, so the same car usually costs less.",
+        factIds: ["private-vs-dealer-price"],
+      },
+      checked: { rating: 1, why: "Nobody has checked it but you.", factIds: [] },
     },
   };
 
@@ -82,9 +135,15 @@ function model(ctx: Ctx): StepModel {
       // A mechanic's check before you buy lowers how much you need a way back out.
       { id: "protect", name: "Protection if something's wrong", weight: used && !inspect ? 5 : 3 },
       { id: "fees", name: "Less pressure to add extras", weight: 3 },
-      { id: "check", name: "Checking the car before you commit", weight: inspect ? 5 : 1 },
+      { id: "check", name: "Checking the car before you commit", weight: used ? (inspect ? 5 : 1) : 3 },
       { id: "hassle", name: "Low hassle", weight: avoidHaggling ? 5 : 1 },
       { id: "negotiate", name: "Room to negotiate the price", weight: avoidHaggling ? 1 : 4 },
+      ...(used
+        ? [
+            { id: "price", name: "Price for the same car", weight: 3 },
+            { id: "checked", name: "Comes already checked", weight: inspect ? 1 : 5 },
+          ]
+        : []),
     ],
     cells: Object.fromEntries(options.map((o) => [o.id, cells[o.id as keyof typeof cells]])),
     numbers: [],
@@ -92,7 +151,7 @@ function model(ctx: Ctx): StepModel {
 }
 
 function checklist(optionId: string, ctx: Ctx): ChecklistItem[] {
-  const used = ctx.answer("condition") === "used";
+  const used = choseUsed(ctx);
   const paying = ctx.choice("pay");
   const lease = paying === "lease" || ctx.choice("whether") === "lease";
   const items: ChecklistItem[] = [
@@ -134,7 +193,13 @@ function checklist(optionId: string, ctx: Ctx): ChecklistItem[] {
       text: "Get a vehicle history report from an approved NMVTIS provider.",
       factIds: ["nmvtis-purpose-providers"],
     });
-    if (optionId === "dealer") {
+    if (optionId === "cpo") {
+      items.push({
+        text: "Make sure it's the maker's certification, not a dealer's own label, and get the warranty terms in writing.",
+        factIds: ["cpo-what-it-is"],
+      });
+    }
+    if (optionId === "dealer" || optionId === "cpo") {
       items.push({
         text: "Read the Buyers Guide sticker. \"As is\" means any repairs after the sale are yours.",
         factIds: ["ftc-buyers-guide-as-is"],
@@ -165,17 +230,8 @@ export const buy: StepSpec = {
   short: "Buy",
   title: "Where and how should you buy?",
   goal: "Know where to buy and what to check before you sign.",
-  allOptionIds: ["dealer", "online", "private"],
+  allOptionIds: ["dealer", "online", "cpo", "private"],
   questions: [
-    {
-      id: "condition",
-      prompt: "New or used?",
-      answers: [
-        { id: "new", label: "New", ifText: "you were buying new" },
-        { id: "used", label: "Used", ifText: "you were buying used" },
-      ],
-      defaultAnswer: "used",
-    },
     {
       id: "haggle",
       prompt: "How do you feel about negotiating in person?",
@@ -187,18 +243,21 @@ export const buy: StepSpec = {
     },
     {
       id: "inspect",
-      prompt: "Do you want a mechanic to look at the car before you commit?",
+      prompt: "Will you have your own mechanic inspect the car before you buy?",
       answers: [
-        { id: "yes", label: "Yes, that matters to me", ifText: "a mechanic's check before you commit mattered to you" },
-        { id: "no", label: "Not essential", ifText: "a mechanic's check up front wasn't essential" },
+        { id: "yes", label: "Yes, I'll arrange it", ifText: "you'd arrange your own inspection" },
+        { id: "no", label: "No, I'd rather it came checked", ifText: "you wanted the car to come already checked" },
       ],
       defaultAnswer: "yes",
+      askIf: (ctx) => choseUsed(ctx),
     },
   ],
-  uses: [],
+  uses: ["new-used"],
   needed: (ctx) => ctx.choice("whether") !== "nocar",
   model,
+  usingNote: (ctx) => ({ label: choseUsed(ctx) ? "used" : "new", fromStep: "which", questionId: "new-used" }),
   optionBlurb: {
+    cpo: "Buy a car certified by its maker, through one of its dealers.",
     dealer: "Buy from a dealer, with the price agreed in writing first.",
     online: "Buy from an online retailer and use the return window to have it checked.",
     private: "Buy from a private seller, after your own mechanic has checked the car.",
@@ -218,6 +277,10 @@ export const buy: StepSpec = {
       private: {
         text: "You get the least protection: no federal right to cancel, and no dealer to go back to.",
         factIds: ["ftc-no-federal-cooling-off"],
+      },
+      cpo: {
+        text: "You pay for the certification: CPO cars averaged about $1,206 more than the same models uncertified.",
+        factIds: ["cpo-premium"],
       },
     })[id]!,
   research,

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { answer } from "@/app/d/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { UsingNote } from "@/components/using-note";
+import type { StepId } from "@/content/types";
 import type { QuestionSpec, StepSpec } from "@/lib/engine/types";
 import { eyebrow, h1, page } from "@/lib/ui";
 
@@ -13,6 +15,7 @@ export function QuestionScreen({
   total,
   current,
   backHref,
+  usingNote,
 }: {
   id: string;
   step: StepSpec;
@@ -21,6 +24,7 @@ export function QuestionScreen({
   total: number;
   current?: string;
   backHref: string;
+  usingNote?: { label: string; fromStep: StepId; questionId: string };
 }) {
   return (
     <div className={page}>
@@ -38,6 +42,8 @@ export function QuestionScreen({
           <span key={i} className={`h-1 flex-1 rounded-full ${i <= index ? "bg-accent" : "bg-line"}`} />
         ))}
       </div>
+
+      <UsingNote id={id} note={usingNote} />
 
       <h1 className={`${h1} mt-10`}>{question.prompt}</h1>
       {question.help ? <p className="mt-3 text-lg text-muted">{question.help}</p> : null}

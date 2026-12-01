@@ -162,3 +162,18 @@ test("step 3's choice carries into step 4: its price, and used-car loan rates fo
   assert.equal(fresh.numbers.find((n) => n.id === "price")!.value, 30000);
   assert.ok(fresh.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-new-prime"));
 });
+
+test("step 5 uses step 3's new-or-used answer instead of asking again", () => {
+  const buy = carChain.steps.find((s) => s.id === "buy")!;
+  assert.ok(!buy.questions.some((q) => /new or used/i.test(q.prompt)), "step 5 must not ask new vs used");
+  for (const j of journeysFor(buy)) {
+    const ctx = makeCtx(carChain, j);
+    const ids = buy.model(ctx).options.map((o) => o.id);
+    const used = j.choices.which?.endsWith("-used") ?? ctx.answer("new-used") === "used";
+    if (used) assert.deepEqual(ids.sort(), ["cpo", "dealer", "private"]);
+    else assert.ok(!ids.includes("private") && !ids.includes("cpo"), `new car offered ${ids}`);
+    const note = buy.usingNote!(ctx)!;
+    assert.equal(note.label, used ? "used" : "new");
+    assert.equal(note.fromStep, "which");
+  }
+});

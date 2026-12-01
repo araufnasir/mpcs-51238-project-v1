@@ -86,6 +86,8 @@ export type StepSpec = {
   /** Short case against each option for the verdict (1-2 sentences). The full dissent stays in research. */
   against(optionId: string, ctx: Ctx): { text: string; factIds: string[] };
   checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
+  /** An earlier answer this step relies on, shown as "Using your Step n answer: X (change)". */
+  usingNote?(ctx: Ctx): { label: string; fromStep: StepId; questionId: string } | undefined;
   /** Options whose price the user can override with the price they see. */
   priceInputs?(ctx: Ctx): { id: string; name: string; listed: number; entered?: number }[];
   research: StepResearch;

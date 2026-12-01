@@ -3,6 +3,7 @@ import { choose, setPrice } from "@/app/d/actions";
 import { Disclosure } from "@/components/disclosure";
 import { Sources } from "@/components/sources";
 import { SubmitButton } from "@/components/submit-button";
+import { UsingNote } from "@/components/using-note";
 import { carChain } from "@/content/car/chain";
 import type { Fact } from "@/content/types";
 import { carried, factsById, makeCtx, stepQuestions, type Verdict } from "@/lib/engine/engine";
@@ -71,6 +72,7 @@ export function VerdictScreen({
       <p className={`${eyebrow} mt-10 text-accent`}>Our recommendation</p>
       <h1 className={`${h1} mt-2`}>{v.leader.name}.</h1>
       <p className="mt-3 text-lg leading-relaxed text-muted">{v.summary}</p>
+      <UsingNote id={id} note={step.usingNote?.(ctx)} />
       <p className="mt-4">
         <span
           className={`inline-flex rounded-full px-3 py-1 text-sm font-medium ${

@@ -31,6 +31,7 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
         total={asked.length}
         current={ctx.answered(question.id) ? ctx.answer(question.id) : undefined}
         backHref={prev ? `/d/${id}/${step.id}?q=${prev.id}` : `/d/${id}`}
+        usingNote={step.usingNote?.(ctx)}
       />
     );
   }
