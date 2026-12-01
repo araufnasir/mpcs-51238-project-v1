@@ -517,3 +517,56 @@ export function blockers(step: StepSpec, ctx: Ctx, max = 2): Blocked | null {
     fixes,
   };
 }
+
+/**
+ * "Widen the search" when a result exists but the person can't find it: the smallest single relaxations
+ * of their own answers that add options (the same candidates as `blockers`: drop chosen chips fewest
+ * first, the next band up on a scale, "any" / "either" elsewhere). Budget comes last, finest-grained first.
+ */
+export function widen(step: StepSpec, ctx: Ctx, max = 3): Fix[] {
+  const now = optionCount(step, ctx);
+  if (now === 0) return [];
+  const qs = step.questions.filter((q) => ctx.answered(q.id));
+  const describe = (n: number, alt: Ctx) =>
+    `${step.describeCount?.(n, alt) ?? `${n} option${n === 1 ? "" : "s"}`} ${n === 1 ? "fits" : "fit"}`;
+  const fixes: Fix[] = [];
+  for (const q of qs) {
+    const candidates = relaxationsFor(step, q, ctx).filter(
+      (r) => q.answers.some((a) => a.id === r.answerId) && (q.chips || q.ordered || RELAXED.has(r.answerId)),
+    );
+    for (const r of candidates) {
+      const alt = ctx.with(q.id, r.answerId);
+      const n = optionCount(step, alt);
+      if (n > now) {
+        fixes.push({
+          changes: [{ questionId: q.id, answerId: r.answerId, label: r.label, short: q.short ?? q.id }],
+          sentence: `${r.label} and ${describe(n, alt)}, up from ${now}.`,
+          count: n,
+        });
+        break; // the nearest relaxation for this answer only
+      }
+    }
+  }
+  const pos = (f: Fix) => step.questions.findIndex((q) => q.id === f.changes[0].questionId);
+  const budgetLast = (f: Fix) => Number(f.changes[0].questionId === "budget");
+  return fixes.sort((a, b) => budgetLast(a) - budgetLast(b) || pos(b) - pos(a)).slice(0, max);
+}
+
+/** One line on how `altId` differs from `baseId` in a step's scored comparison, led by its biggest weighted gain. */
+export function difference(model: StepModel, baseId: string, altId: string): string {
+  const A = model.cells[altId];
+  const B = model.cells[baseId];
+  if (!A) return "";
+  const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  if (!B) {
+    const best = [...model.criteria].sort((x, y) => y.weight * A[y.id].rating - x.weight * A[x.id].rating)[0];
+    return best ? `${best.name}: ${firstSentence(A[best.id].why)}` : "";
+  }
+  const diffs = model.criteria.map((c) => ({ c, d: c.weight * (A[c.id].rating - B[c.id].rating) }));
+  const gain = diffs.filter((x) => x.d > 0).sort((x, y) => y.d - x.d)[0];
+  const loss = diffs.filter((x) => x.d < 0).sort((x, y) => x.d - y.d)[0];
+  if (gain) {
+    return `Better on ${lower(gain.c.name)}: ${firstSentence(A[gain.c.id].why)}${loss ? ` Behind on ${lower(loss.c.name)}.` : ""}`;
+  }
+  return loss ? `Behind on ${lower(loss.c.name)}: ${firstSentence(A[loss.c.id].why)}` : "Scores the same on everything we score.";
+}

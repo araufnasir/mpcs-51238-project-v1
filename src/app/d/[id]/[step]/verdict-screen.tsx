@@ -5,9 +5,11 @@ import { OverrideChoices, overrideNote } from "@/components/override-choices";
 import { Sources } from "@/components/sources";
 import { SubmitButton } from "@/components/submit-button";
 import { UsingNote } from "@/components/using-note";
+import { CantFindIt } from "@/components/cant-find-it";
+import type { NextBest } from "@/lib/engine/alternatives";
 import { carChain } from "@/content/car/chain";
 import type { Fact } from "@/content/types";
-import { carried, factsById, makeCtx, stepQuestions, type Blocked, type Verdict } from "@/lib/engine/engine";
+import { carried, factsById, makeCtx, stepQuestions, type Blocked, type Fix, type Verdict } from "@/lib/engine/engine";
 import { usd } from "@/lib/engine/math";
 import type { Journey, StepSpec } from "@/lib/engine/types";
 import { btn, card, eyebrow, h1, input, page } from "@/lib/ui";
@@ -22,12 +24,18 @@ export function VerdictScreen({
   journey,
   verdict: v,
   priceError,
+  review,
+  cantFind,
 }: {
   id: string;
   step: StepSpec;
   journey: Journey;
   verdict: Verdict;
   priceError?: boolean;
+  /** Reopened from the plan: open "Your answers" so any of them can be changed. */
+  review?: boolean;
+  /** Step 5: ways out if the car can't be found. */
+  cantFind?: { next: NextBest[]; fixes: Fix[] };
 }) {
   const ctx = makeCtx(carChain, journey);
   const chosen = ctx.choice(step.id);
@@ -205,7 +213,12 @@ export function VerdictScreen({
           </Disclosure>
         ) : null}
 
-        <Disclosure title="Your answers">
+        <Disclosure title="Your answers" open={review}>
+          {review ? (
+            <p className="mb-2 text-sm text-muted">
+              Change any answer. Your later steps stay as they are unless a change alters them.
+            </p>
+          ) : null}
           <ul className="divide-y divide-line">
             {[...earlier, ...own].map((a) => (
               <li key={a.questionId} className="flex items-baseline justify-between gap-4 py-3">
@@ -228,6 +241,16 @@ export function VerdictScreen({
           <Sources facts={allFacts} />
         </Disclosure>
       </div>
+
+      {cantFind ? (
+        <CantFindIt
+          id={id}
+          pickName={carChain.steps.find((s) => s.id === "which")?.optionName?.(journey.choices.which ?? "") ?? "car"}
+          next={cantFind.next}
+          fixes={cantFind.fixes}
+          waiting={!!journey.waiting}
+        />
+      ) : null}
 
       {step.id === "buy" && v.ranked.some((r) => r.optionId === "private") ? (
         <p className="mt-8">
