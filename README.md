@@ -49,7 +49,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 - **`/security-review`:**
   - `v2` (PR #14): no high-confidence findings.
   - `v2-alternatives` (PR #16, "Can't find it?" and reopening steps): no high-confidence findings.
-  - The landing-page branch (PR #15) wasn't reviewed separately.
+  - Landing page (PR #15, reviewed after merge): no high-confidence findings. One low-severity fix in `82f717b`: journey titles now drop control, invisible and right-to-left characters and are cut by whole characters (before, a NUL made the save fail).
 - **Follow-up checks:**
   - ReDoS: the regexes that read user text were tested on 18 adversarial 5,000-character inputs; the worst case was 4.1 ms.
   - Secrets: searched across all commits on `main` and `v2`; none found.
