@@ -136,6 +136,7 @@ export function VerdictScreen({
         id={id}
         stepId={step.id}
         options={v.ranked.filter((r) => r.optionId !== v.leader.optionId)}
+        changeHref={`/d/${id}/${step.id}?review=1`}
       />
 
       {step.priceInputs ? (
