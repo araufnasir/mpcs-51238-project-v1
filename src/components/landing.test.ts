@@ -1,9 +1,11 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { carChain } from "../content/car/chain.ts";
 import {
   CHIPS,
+  cleanLine,
   COMING_NEXT,
   DEFAULT_LINE,
   NOT_BUILT,
@@ -128,4 +130,64 @@ test("landing: nothing clickable leads nowhere; coming-next cards are plain text
 test("landing: the five steps match the car chain's roadmap", () => {
   assert.deepEqual(STEPS.map((s) => s.id), carChain.steps.map((s) => s.id));
   for (const s of STEPS) assert.ok(s.line.length <= 45, `${s.name}: keep it short`);
+});
+
+test("journey titles: control, invisible and bidi characters are removed; 200 whole characters at most", () => {
+  const bad = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
+  const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+  for (const raw of [
+    "I need a car\u0000",
+    "car\u0007\u001b[31m red\u009b",
+    "car \u202eevil\u202c",
+    "car\u2066 isolate\u2069",
+    "\ufeffcar",
+    "car\r\nnext line\ttab",
+    "cars " + "🚗".repeat(300),
+    "car " + "\ud83d".repeat(10),
+    "car" + " ".repeat(5000) + "x",
+  ]) {
+    const t = cleanLine(raw);
+    assert.ok(!bad.test(t), `${JSON.stringify(raw).slice(0, 40)}: no control or invisible characters`);
+    assert.ok(!lone.test(t), "no half characters");
+    assert.ok(Array.from(t).length <= 200);
+    assert.equal(t, t.trim());
+    assert.ok(!/\s{2,}/.test(t), "one line, single spaces");
+    const r = routeLine(raw);
+    assert.ok(r.ok && r.title === t, "a car line still starts the journey, with the cleaned title");
+  }
+  assert.equal(cleanLine("I need a car\u0000"), "I need a car");
+  assert.equal(cleanLine("car \u202eevil"), "car evil");
+  assert.equal(cleanLine("c\u200bar"), "car", "zero-width characters can't hide or split a word");
+  assert.equal(cleanLine("j\u200bob offer"), "job offer");
+  assert.equal(routeLine("j\u200bob offer").ok, false);
+});
+
+test("the car keyword match stays fast on long adversarial text", () => {
+  const fill = (x: string, n: number) => x.repeat(Math.ceil(n / x.length)).slice(0, n);
+  for (const x of ["a", "carx", "cars_", "electri", "dealershi", "evx", "1", "\t\n", "🚗", "drive_r "]) {
+    for (const n of [5000, 100_000]) {
+      const t0 = performance.now();
+      carChain.matches(fill(x, n));
+      routeLine(fill(x, n));
+      assert.ok(performance.now() - t0 < 50, `${x} × ${n}`);
+    }
+  }
+});
+
+test("start actions read only the line, and redirect only to the home page, /start or the new journey", () => {
+  const src = readFileSync(new URL("../app/d/actions.ts", import.meta.url), "utf8");
+  for (const name of ["startFromLine", "startCar"]) {
+    const body = src.slice(src.indexOf(`export async function ${name}(`), src.indexOf("\n}\n", src.indexOf(`export async function ${name}(`)));
+    assert.ok(body.length > 0, name);
+    assert.deepEqual([...body.matchAll(/formData\.get\("([^"]+)"\)/g)].map((m) => m[1]), ["line"], `${name} reads only "line"`);
+    const redirects = [...body.matchAll(/redirect\(`([^`]*)`\)/g)];
+    assert.ok(redirects.length >= 1 && redirects.length === (body.match(/redirect\(/g) ?? []).length, `${name}: every redirect checked`);
+    for (const m of redirects) {
+      assert.match(m[1], /^\/(\?unsupported=1&q=\$\{encodeURIComponent\(route\.q\)\}|start\?q=\$\{encodeURIComponent\((route\.title|line)\)\})$/, `${name}: ${m[1]}`);
+    }
+    assert.match(body, /await auth\(\)/, `${name} checks sign-in before creating a journey`);
+  }
+  const create = src.slice(src.indexOf("async function createJourney("), src.indexOf("\n}\n", src.indexOf("async function createJourney(")));
+  assert.match(create, /redirect\(`\/d\/\$\{data\.id\}`\)/, "the new journey's id comes from the insert");
+  assert.match(create, /throw new Error\("Could not start a decision\. Please try again\."\)/, "generic error only");
 });
