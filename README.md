@@ -31,7 +31,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 
 ## Data approach
 - **$0 budget, and no AI calls in the app.**
-- **Research done offline:** facts were researched before launch and stored as data in `src/content/car/research/`. Every fact has a source URL and an as-of date, and fact-checkers reopened the URLs.
+- **Research done offline:** facts were researched before launch and stored as data in src/content/car/research/. Every fact has a source URL and an as-of date, and a separate checking pass reopened the URLs for most of them; the certified pre-owned rules were checked only by the researcher.
 - **Numbers from plain code:** costs, loan payments, interest and 5-year totals are computed in `src/lib/engine/math.ts` and `src/content/car/tco.ts`.
 - **Gaps listed:** anything unverified, failed or missing is in [docs/UNVERIFIED.md](docs/UNVERIFIED.md). The app never scores a criterion it lacks data for, and says so.
 - **Content tests** (`npm test`) run over the real data. For example: every fact has a URL and date, and no shown car breaks your budget or a hard filter.
