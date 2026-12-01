@@ -6,6 +6,9 @@ import { Sources } from "@/components/sources";
 import { SubmitButton } from "@/components/submit-button";
 import { UsingNote } from "@/components/using-note";
 import { CantFindIt } from "@/components/cant-find-it";
+import { BodyIcon } from "@/components/body-icon";
+import { illustrationFor } from "@/content/car/illustration";
+import type { CSSProperties } from "react";
 import type { NextBest } from "@/lib/engine/alternatives";
 import { carChain } from "@/content/car/chain";
 import type { Fact } from "@/content/types";
@@ -56,6 +59,9 @@ export function VerdictScreen({
     from: c.from.n,
   }));
   const checklist = step.checklist?.(v.leader.optionId, ctx) ?? [];
+  const art = illustrationFor(step.id, v.leader.optionId);
+  // Arrival order: the recommendation, then why, then the badge, then the details (the case against).
+  const rise = (i: number) => ({ className: "ww-card", style: { "--ww-i": i } as CSSProperties });
   const secondary = step.secondary?.(v.leader.optionId);
   const allFacts: Fact[] = [
     ...v.arguments.flatMap((a) => a.facts),
@@ -80,11 +86,18 @@ export function VerdictScreen({
         </p>
       ) : null}
 
-      <p className={`${eyebrow} mt-10 text-accent`}>Our recommendation</p>
-      <h1 className={`${h1} mt-2`}>{v.leader.name}.</h1>
-      <p className="mt-3 text-lg leading-relaxed text-muted">{v.summary}</p>
+      <div {...rise(0)}>
+        <p className={`${eyebrow} mt-10 text-accent`}>Our recommendation</p>
+        <div className="mt-2 flex items-center gap-4">
+          {art ? <BodyIcon kind={art} className="h-10 w-20 shrink-0 text-accent" /> : null}
+          <h1 className={h1}>{v.leader.name}.</h1>
+        </div>
+      </div>
+      <p {...rise(1)} className="ww-card mt-3 text-lg leading-relaxed text-muted">
+        {v.summary}
+      </p>
       <UsingNote id={id} note={step.usingNote?.(ctx)} />
-      <p className="mt-4">
+      <p className="ww-card mt-4" style={{ "--ww-i": 2 } as CSSProperties}>
         <span
           className={`inline-flex rounded-full px-3 py-1 text-sm font-medium ${
             v.confidence === "clear" ? "bg-accent-soft text-accent" : "bg-stone text-ink"
@@ -163,7 +176,7 @@ export function VerdictScreen({
         </section>
       ) : null}
 
-      <div className="mt-10 border-t border-line">
+      <div {...rise(3)} className="ww-card mt-10 border-t border-line">
         <Disclosure title="Why">
           <ol className="space-y-3">
             {v.arguments.map((a) => (

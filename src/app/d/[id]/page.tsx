@@ -10,6 +10,8 @@ import { FindIt } from "@/components/find-it";
 import { findLinks } from "@/content/car/find";
 import { CantFindIt } from "@/components/cant-find-it";
 import { nextBest, widenFixes } from "@/lib/engine/alternatives";
+import { BodyIcon } from "@/components/body-icon";
+import { illustrationFor } from "@/content/car/illustration";
 import { btn, eyebrow, h1, page } from "@/lib/ui";
 
 export const metadata = { title: "Your roadmap · Which Way" };
@@ -58,13 +60,18 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
       ) : null}
 
       {finished && !comingNext ? (
-        <section className="mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
+        <section className="ww-card mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
           <ul className="space-y-2">
             {plan.map((r) => (
               <li key={r.step.id} className="flex justify-between gap-4">
                 <span className="text-muted">{r.step.short}</span>
                 <span className="text-right">
-                  <span className="font-medium">{nameOf(r.step.id, r.choice)}</span>
+                  <span className="inline-flex items-center gap-2 font-medium">
+                    {illustrationFor(r.step.id, r.choice) ? (
+                      <BodyIcon kind={illustrationFor(r.step.id, r.choice)!} className="h-6 w-12 shrink-0 text-accent" />
+                    ) : null}
+                    {nameOf(r.step.id, r.choice)}
+                  </span>
                   {was(r.step.id).length ? (
                     <span className="block text-sm text-muted">was: {was(r.step.id).join(", ")}</span>
                   ) : null}
@@ -129,7 +136,13 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
                 }`}
                 aria-hidden
               >
-                {status === "done" ? "✓" : step.n}
+                {status === "done" ? (
+                  <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path className="ww-draw" pathLength={1} d="M3.5 8.5l3 3 6-7" />
+                  </svg>
+                ) : (
+                  step.n
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className={`text-xs font-medium uppercase tracking-[0.12em] ${status === "current" ? "text-accent" : "text-muted"}`}>

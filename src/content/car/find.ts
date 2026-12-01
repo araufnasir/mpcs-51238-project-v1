@@ -7,7 +7,12 @@ import { buildUrl } from "../../lib/outbound.ts";
 import type { Ctx } from "../../lib/engine/types.ts";
 import { BUDGET_CAP, cpoCheck, makeOf, REPAIR_RESERVE, VERSIONS } from "./steps/which.ts";
 
-export type FindLink = { label: string; href: string; hint?: string };
+/**
+ * `search`: the link opens a site's home or category page (no verified filter), so the label says
+ * "Open <site>" and the hint says what to type next ("then search for: ..."). `filtered` and `page`
+ * links open a verified search or the right page directly.
+ */
+export type FindLink = { label: string; href: string; hint?: string; kind: "filtered" | "page" | "search" };
 
 const MAKE_LABEL: Record<string, string> = {
   toyota: "Toyota", honda: "Honda", hyundai: "Hyundai", mazda: "Mazda", subaru: "Subaru",
@@ -62,8 +67,8 @@ export function findLinks(ctx: Ctx): FindLink[] {
     const inv = NEW_INVENTORY[make];
     links.push(
       inv
-        ? { label: `${makeName} inventory`, href: buildUrl(inv.host, inv.path), hint: `Choose the ${modelName} and your ZIP code.` }
-        : { label: `${makeName}'s site`, href: buildUrl(MAKER_SITE[make], "/"), hint: `Look for "inventory" and choose the ${modelName}.` },
+        ? { label: `${makeName} inventory`, href: buildUrl(inv.host, inv.path), hint: `Choose the ${modelName} and your ZIP code.`, kind: "page" }
+        : { label: `Open ${makeName}'s site`, href: buildUrl(MAKER_SITE[make], "/"), hint: `then look for "inventory" and choose the ${modelName}.`, kind: "search" },
     );
     return links;
   }
@@ -82,22 +87,24 @@ export function findLinks(ctx: Ctx): FindLink[] {
             list_price_max: maxPrice,
             maximum_distance: "all",
           }),
+          kind: "filtered",
         }
-      : { label: "Cars.com", href: buildUrl("www.cars.com", "/"), hint: `Search for: ${typeThis}.` },
+      : { label: "Open Cars.com", href: buildUrl("www.cars.com", "/"), hint: `then search for: ${typeThis}.`, kind: "search" },
   );
-  links.push({ label: "CarGurus", href: buildUrl("www.cargurus.com", "/"), hint: `Search for: ${typeThis}.` });
+  links.push({ label: "Open CarGurus", href: buildUrl("www.cargurus.com", "/"), hint: `then search for: ${typeThis}.`, kind: "search" });
   if (maxPrice !== undefined && maxPrice <= 10_000 - REPAIR_RESERVE) {
     links.push({
-      label: "Facebook Marketplace (vehicles)",
+      label: "Open Facebook Marketplace (vehicles)",
       href: buildUrl("www.facebook.com", "/marketplace/category/vehicles"),
-      hint: `Search for: ${typeThis}. Meet in person and pay at your bank.`,
+      hint: `then search for: ${typeThis}. Meet in person and pay at your bank.`,
+      kind: "search",
     });
   } else {
-    links.push({ label: "Autotrader", href: buildUrl("www.autotrader.com", "/"), hint: `Search for: ${typeThis}.` });
+    links.push({ label: "Open Autotrader", href: buildUrl("www.autotrader.com", "/"), hint: `then search for: ${typeThis}.`, kind: "search" });
   }
   if (cpoCheck(v.id).eligible && CPO_SEARCH[make]) {
     const c = CPO_SEARCH[make];
-    links.push({ label: `${makeName} certified pre-owned`, href: buildUrl(c.host, c.path), hint: `Choose the ${modelName}.` });
+    links.push({ label: `${makeName} certified pre-owned`, href: buildUrl(c.host, c.path), hint: `Choose the ${modelName}.`, kind: "page" });
   }
   return links;
 }

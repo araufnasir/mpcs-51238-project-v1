@@ -24,6 +24,9 @@ export default async function WorkPage({ params }: PageProps<"/d/[id]/[step]/wor
   const v = verdict(carChain, step, journey);
   const { model } = v;
   const facts = factsById(carChain, citedFactIds(step, ctx));
+  // 5-year comparison: each car's total as a share of the highest, drawn as a bar under its figure.
+  const totals = model.numbers.filter((n) => n.id.endsWith("-total") && n.unit === "usd");
+  const maxTotal = Math.max(1, ...totals.map((n) => n.value));
 
   return (
     <div className={page}>
@@ -45,7 +48,7 @@ export default async function WorkPage({ params }: PageProps<"/d/[id]/[step]/wor
               <span className="w-28 shrink-0 text-sm sm:w-36">{r.name}</span>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-stone">
                 <span
-                  className={`block h-full rounded-full ${i === 0 ? "bg-accent" : "bg-muted/40"}`}
+                  className={`ww-grow block h-full rounded-full ${i === 0 ? "bg-accent" : "bg-muted/40"}`}
                   style={{ width: `${r.percent}%` }}
                 />
               </span>
@@ -102,6 +105,14 @@ export default async function WorkPage({ params }: PageProps<"/d/[id]/[step]/wor
                     {n.unit === "usd/month" ? "/mo" : n.unit === "usd/year" ? "/yr" : ""}
                   </span>
                 </p>
+                {totals.includes(n) ? (
+                  <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-stone" aria-hidden>
+                    <span
+                      className="ww-grow block h-full rounded-full bg-accent/70"
+                      style={{ width: `${Math.round((n.value / maxTotal) * 100)}%` }}
+                    />
+                  </span>
+                ) : null}
                 <p className="mt-1 text-sm text-muted">{n.formula}</p>
               </li>
             ))}
