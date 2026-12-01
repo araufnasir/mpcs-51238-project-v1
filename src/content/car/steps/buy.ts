@@ -3,10 +3,11 @@
 import type { ChecklistItem, Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
 import { research as base } from "../research/buy.ts";
 import { research as beforeYouBuy } from "../research/before-you-buy.ts";
-import { choseUsed, REPAIR_RESERVE, RESERVE_FACTS } from "./which.ts";
+import { research as cpoRules } from "../research/cpo-rules.ts";
+import { choseUsed, cpoCheck, REPAIR_RESERVE, RESERVE_FACTS } from "./which.ts";
 import { usd } from "../../../lib/engine/math.ts";
 
-const research = { ...base, facts: [...base.facts, ...beforeYouBuy.facts.filter((f) => f.status !== "failed")] };
+const research = { ...base, facts: [...base.facts, ...[...beforeYouBuy.facts, ...cpoRules.facts].filter((f) => f.status !== "failed")] };
 
 function model(ctx: Ctx): StepModel {
   const used = choseUsed(ctx);
@@ -14,10 +15,12 @@ function model(ctx: Ctx): StepModel {
   const inspect = used && ctx.answer("inspect") === "yes";
 
   // New: a dealer or online. Used: a dealer, a certified pre-owned (CPO) program, or a private seller.
+  // Certified pre-owned only when the car's year and typical mileage fit the maker's sourced rules.
+  const cpo = cpoCheck(ctx.choice("which"));
   const options = used
     ? [
         { id: "dealer", name: "A used-car dealer" },
-        { id: "cpo", name: "Certified pre-owned" },
+        ...(cpo.eligible ? [{ id: "cpo", name: "Certified pre-owned" }] : []),
         { id: "private", name: "A private seller" },
       ]
     : [
@@ -151,6 +154,7 @@ function model(ctx: Ctx): StepModel {
     ],
     cells: Object.fromEntries(options.map((o) => [o.id, cells[o.id as keyof typeof cells]])),
     numbers: [],
+    notice: used && !cpo.eligible && ctx.choice("which") ? cpo.reason : undefined,
   };
 }
 

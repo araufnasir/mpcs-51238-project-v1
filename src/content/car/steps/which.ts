@@ -736,3 +736,94 @@ export function listingAverage(modelId: string, year: number): { value: number; 
 export function modelName(modelId: string): string | undefined {
   return [...MODELS, ...BUDGET_MODELS].find((x) => x.id === modelId)?.name;
 }
+
+/**
+ * What owning a version costs, from the same sourced inputs step 3 scores with: the price (with the
+ * AWD/4WD option if needed), fuel at your mileage, AAA insurance and upkeep, and the repair reserve.
+ */
+export function ownership(id: string, ctx: Ctx) {
+  const v = VERSIONS.find((x) => x.id === id);
+  if (!v) return undefined;
+  const price = priceOf(v, ctx);
+  const fuel = fuelPerYear(v, milesFor(ctx));
+  if (!price || !fuel) return undefined;
+  const entered = ctx.price(v.id);
+  const base = entered !== undefined ? entered : listed(v)!.value;
+  const awd = needs(ctx).has("awd") ? awdStatus(v) : undefined;
+  const up = upkeep(v.model);
+  return {
+    name: v.name,
+    used: v.used,
+    tier: v.tier,
+    price: price.value,
+    basePrice: base,
+    priceNote: price.note,
+    priceFactIds: price.factIds,
+    awd: awd?.kind === "option" ? { word: awdWord(v), cost: awd.cost } : undefined,
+    fuelPerYear: fuel.value,
+    fuelFactIds: fuel.factIds,
+    upkeepPerYear: up?.value,
+    upkeepFactIds: up?.factIds ?? [],
+    reserve: v.used ? REPAIR_RESERVE : 0,
+    miles: milesFor(ctx),
+  };
+}
+
+// ---------- certified pre-owned eligibility ----------
+
+/** The calendar year the app's data describes (facts are as of late 2026). */
+export const DATA_YEAR = 2026;
+
+const MAKE: Record<string, string> = {
+  corolla: "toyota", camry: "toyota", prius: "toyota", rav4: "toyota", tacoma: "toyota", sienna: "toyota",
+  civic: "honda", "civic-hatch": "honda", accord: "honda", fit: "honda", crv: "honda", pilot: "honda", odyssey: "honda",
+  elantra: "hyundai", tucson: "hyundai", "ioniq-5": "hyundai",
+  mazda3: "mazda", "mazda3-hatch": "mazda", cx5: "mazda",
+  impreza: "subaru", forester: "subaru", outback: "subaru",
+  telluride: "kia", carnival: "kia",
+  maverick: "ford", f150: "ford",
+  "equinox-ev": "chevrolet",
+  "model-3": "tesla", "model-y": "tesla",
+};
+const MAKE_NAME: Record<string, string> = {
+  toyota: "Toyota", honda: "Honda", hyundai: "Hyundai", mazda: "Mazda", subaru: "Subaru",
+  kia: "Kia", ford: "Ford", chevrolet: "Chevrolet", tesla: "Tesla",
+};
+
+/** Makers whose official limit is "less than N years" rather than "up to N years". */
+const STRICT_AGE = new Set(["ford"]);
+
+export function makeOf(modelId: string): string | undefined {
+  return MAKE[modelId];
+}
+
+export type CpoCheck =
+  | { eligible: true; make: string; factIds: string[] }
+  | { eligible: false; reason: string; factIds: string[] };
+
+/**
+ * Can this used car be certified pre-owned? Uses the maker's sourced age and mileage limits and a
+ * typical mileage for its age (KBB's 12,200 miles a year, an estimate). No sourced rules: not offered.
+ */
+export function cpoCheck(versionId: string | undefined): CpoCheck {
+  const v = VERSIONS.find((x) => x.id === versionId);
+  if (!v || !v.used || v.year === undefined) return { eligible: false, reason: "Certified pre-owned applies to used cars only.", factIds: [] };
+  const make = makeOf(v.model.id);
+  const name = make ? MAKE_NAME[make] : v.model.name;
+  const maxYears = make ? maybeFact(`cpo-${make}-max-years`) : undefined;
+  const maxMiles = make ? maybeFact(`cpo-${make}-max-miles`) : undefined;
+  if (maxYears === undefined || maxMiles === undefined) {
+    return { eligible: false, reason: `We couldn't verify ${name}'s certified pre-owned rules, so we don't offer it here.`, factIds: [] };
+  }
+  const age = DATA_YEAR - v.year;
+  const miles = age * fact("kbb-miles-per-driver");
+  const factIds = [`cpo-${make}-max-years`, `cpo-${make}-max-miles`, "kbb-miles-per-driver"];
+  // Ford's page says "less than six years old"; Kia's says "up to 6 years old".
+  const ageOk = STRICT_AGE.has(make!) ? age < maxYears : age <= maxYears;
+  if (ageOk && miles <= maxMiles) return { eligible: true, make: make!, factIds };
+  return {
+    eligible: false,
+    reason: `${name} certifies cars ${STRICT_AGE.has(make!) ? "under" : "up to"} ${maxYears} years and ${maxMiles.toLocaleString("en-US")} miles; a ${v.year} is about ${age} years old with roughly ${Math.round(miles).toLocaleString("en-US")} miles. An independent inspection is the way to check it.`,
+    factIds,
+  };
+}

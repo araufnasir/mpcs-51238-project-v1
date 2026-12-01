@@ -4,6 +4,7 @@
 
 import { allQuestions } from "./engine.ts";
 import { inRange, LISTING_FLAGS, type ListingFacts } from "../listing.ts";
+import { validateListingUrl } from "../outbound.ts";
 import type { Chain, Journey, StepId } from "./types.ts";
 
 const MAX_PRICE = 500_000;
@@ -59,5 +60,7 @@ export function sanitizeJourney(chain: Chain, data: unknown): Journey {
     if (typeof l.model === "string" && chain.listingModels.includes(l.model)) listing.model = l.model;
     out.listing = listing;
   }
+  const listingUrl = validateListingUrl(data.listingUrl);
+  if (listingUrl) out.listingUrl = listingUrl;
   return out;
 }

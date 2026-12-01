@@ -233,7 +233,7 @@ test("step 3's choice carries into step 4: its price, and used-car loan rates fo
   assert.ok(fresh.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-new-prime"));
 });
 
-test("step 5 uses step 3's new-or-used answer instead of asking again", () => {
+test("step 5 uses step 3's new-or-used answer instead of asking again", async () => {
   const buy = carChain.steps.find((s) => s.id === "buy")!;
   assert.ok(!buy.questions.some((q) => /new or used/i.test(q.prompt)), "step 5 must not ask new vs used");
   for (const j of journeysFor(buy)) {
@@ -241,7 +241,11 @@ test("step 5 uses step 3's new-or-used answer instead of asking again", () => {
     const ids = buy.model(ctx).options.map((o) => o.id);
     const chosen = j.choices.which ? VERSIONS_ALL.find((v) => v.id === j.choices.which) : undefined;
     const used = chosen ? chosen.used : ctx.answer("new-used") === "used";
-    if (used) assert.deepEqual(ids.sort(), ["cpo", "dealer", "private"]);
+    if (used) {
+      const { cpoCheck } = await import("./steps/which.ts");
+      const expect = cpoCheck(j.choices.which).eligible ? ["cpo", "dealer", "private"] : ["dealer", "private"];
+      assert.deepEqual(ids.sort(), expect);
+    }
     else assert.ok(!ids.includes("private") && !ids.includes("cpo"), `new car offered ${ids}`);
     const note = buy.usingNote!(ctx)!;
     assert.equal(note.label, used ? "used" : "new");
@@ -399,4 +403,120 @@ test("under $10k, AWD for snow has answers: cars with AWD standard", () => {
     assert.equal(v.tier, "budget");
     assert.equal(awdStatus(v).kind, "standard");
   }
+});
+
+test("certified pre-owned never appears for an ineligible year or mileage, or an unverified maker", async () => {
+  const { cpoCheck } = await import("./steps/which.ts");
+  const { maybeFact: mf } = await import("./facts.ts");
+  const buy = carChain.steps.find((s) => s.id === "buy")!;
+  for (const v of VERSIONS_ALL.filter((x) => x.used)) {
+    const ctx = makeCtx(carChain, { ...emptyJourney(), choices: { whether: "car" as const, which: v.id } });
+    const offered = buy.model(ctx).options.some((o) => o.id === "cpo");
+    const check = cpoCheck(v.id);
+    assert.equal(offered, check.eligible, `${v.id}: offered ${offered} but eligible ${check.eligible}`);
+    if (offered) {
+      const make = (check as { make: string }).make;
+      const age = 2026 - v.year!;
+      assert.ok(age <= mf(`cpo-${make}-max-years`)!, `${v.id} too old`);
+      assert.ok(age * mf("kbb-miles-per-driver")! <= mf(`cpo-${make}-max-miles`)!, `${v.id} too many miles`);
+    } else {
+      assert.ok(buy.model(ctx).notice, `${v.id}: says why CPO isn't offered`);
+    }
+  }
+  // The reported bug: a 2013 Elantra is never offered CPO.
+  const ctx = makeCtx(carChain, { ...emptyJourney(), choices: { whether: "car" as const, which: "b-elantra-2013" } });
+  assert.ok(!buy.model(ctx).options.some((o) => o.id === "cpo"));
+});
+
+test("the plan's cost block matches tco.ts inputs and loanPayment", async () => {
+  const { planCost } = await import("./tco.ts");
+  const { loanPayment, totalInterest } = await import("../../lib/engine/math.ts");
+  const { ownership } = await import("./steps/which.ts");
+  let checked = 0;
+  for (const which of ["corolla", "cx5-used", "b-forester-2012", "f150", "model-y"]) {
+    for (const pay of ["loan", "cash", "lease"]) {
+      const samples: Record<string, string>[] = [
+        { credit: "good", down: "average" },
+        { credit: "unsure", down: "none", needs: "awd" },
+        { credit: "low", down: "fifth", miles: "high" },
+      ];
+      for (const answers of samples) {
+        const ctx = makeCtx(carChain, { ...emptyJourney(), answers, choices: { whether: "car" as const, which, pay } });
+        const c = planCost(ctx);
+        const own = ownership(which, ctx);
+        if (!own) continue;
+        assert.ok(c, `${which} ${pay} has a cost block`);
+        assert.equal(c!.price.value, own.basePrice);
+        assert.equal(c!.reserve, own.used ? 1000 : 0);
+        const expected5 = 5 * own.fuelPerYear + (own.upkeepPerYear !== undefined ? 5 * own.upkeepPerYear : 0) + (own.awd?.cost ?? 0);
+        assert.ok(Math.abs(c!.fiveYear.total - expected5) < 0.01);
+        if (c!.payment.kind === "loan") {
+          const l = c!.payment;
+          assert.equal(l.amount, Math.max(0, own.price - l.down));
+          assert.equal(l.monthly, loanPayment(l.amount, l.apr, l.months));
+          assert.equal(l.totalInterest, totalInterest(l.amount, l.apr, l.months));
+          assert.equal(l.months, 60);
+        }
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 30, `checked ${checked}`);
+});
+
+test("Find it links: allowlisted https hosts, encoded values from validated data, nothing else", async () => {
+  const { findLinks } = await import("./find.ts");
+  const { allowedHost } = await import("../../lib/outbound.ts");
+  for (const v of VERSIONS_ALL) {
+    for (const budget of ["5to10", "10to20", "over30", "unsure"]) {
+      const ctx = makeCtx(carChain, { ...emptyJourney(), answers: { budget }, choices: { whether: "car" as const, which: v.id } });
+      for (const l of findLinks(ctx)) {
+        const u = new URL(l.href);
+        assert.equal(u.protocol, "https:");
+        assert.ok(allowedHost(u.hostname), `${v.id}: ${u.hostname} not allowed`);
+        assert.equal(u.username + u.password, "");
+        assert.ok(![...u.searchParams.keys()].some((k) => /^(utm_|aff|ref|tag|clickid)/i.test(k)), `${l.href} has tracking`);
+        for (const [k, val] of u.searchParams) {
+          assert.match(k, /^[a-z_\[\]]+$/, `unexpected key ${k}`);
+          assert.match(val, /^[a-z0-9-]+$/, `${k}=${val} isn't a plain validated value`);
+        }
+        const cap = CAPS[budget];
+        const max = u.searchParams.get("list_price_max");
+        if (max) assert.equal(Number(max), cap - (v.used ? 1000 : 0));
+      }
+    }
+  }
+  // Hostile or unknown input can't produce links: the journey sanitizer drops it before it gets here.
+  const hostile = sanitizeJourney(carChain, {
+    chain: "car",
+    version: 2,
+    answers: { budget: "5to10" },
+    choices: { whether: "car", which: 'corolla"><script>&makes[]=evil#@evil.example' },
+    prices: {},
+    listing: { model: "evil.example", flags: [] },
+  });
+  assert.equal(hostile.choices.which, undefined);
+  assert.deepEqual(findLinks(makeCtx(carChain, hostile)), []);
+  // Pasted-listing data never feeds links: same links with or without a listing.
+  const base = { ...emptyJourney(), answers: { budget: "5to10" }, choices: { whether: "car" as const, which: "b-corolla-2012" } };
+  const withListing = { ...base, listing: { price: 1, year: 2012, model: "civic", flags: [] as never[] } };
+  assert.deepEqual(findLinks(makeCtx(carChain, base)), findLinks(makeCtx(carChain, withListing)));
+});
+
+test("old saved journeys still load: unknown fields, removed answers and bad URLs are dropped", () => {
+  const old = sanitizeJourney(carChain, {
+    chain: "car",
+    version: 2,
+    answers: { "drive-days": "most", kind: "room", budget: "over40", priorities: "cost+safety" },
+    choices: { whether: "buy", which: "rav4", pay: "loan" },
+    prices: { rav4: 31000 },
+    listingUrl: "javascript:alert(1)",
+    extra: { anything: true },
+  });
+  assert.deepEqual(old.answers, { "drive-days": "most", priorities: "cost+safety" });
+  assert.deepEqual(old.choices, { which: "rav4", pay: "loan" });
+  assert.equal(old.listingUrl, undefined);
+  assert.equal(Object.hasOwn(old, "extra"), false);
+  const ok = sanitizeJourney(carChain, { ...old, listingUrl: "https://www.cars.com/vehicledetail/abc/" });
+  assert.equal(ok.listingUrl, "https://www.cars.com/vehicledetail/abc/");
 });

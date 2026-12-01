@@ -15,6 +15,8 @@ export type Journey = {
   prices: Record<string, number>; // modelId -> price the user entered (usd)
   /** Numbers extracted from a pasted private-sale listing. The pasted text itself is never stored. */
   listing?: ListingFacts;
+  /** A listing URL the person found: https and on the outbound allowlist only. */
+  listingUrl?: string;
 };
 
 export type AnswerSpec = {

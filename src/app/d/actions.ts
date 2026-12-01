@@ -10,6 +10,7 @@ import type { Journey } from "@/lib/engine/types";
 import { isUuid } from "@/lib/decision-data";
 import { loadJourney } from "@/lib/journeys";
 import { compareToAverage, parseListing } from "@/lib/listing";
+import { validateListingUrl } from "@/lib/outbound";
 import { LISTING_PATTERNS, listingAverage } from "@/content/car/steps/which";
 import { getSupabase } from "@/lib/supabase";
 
@@ -163,4 +164,22 @@ export async function checkListing(formData: FormData) {
   }
   await save(id, { ...journey, listing: facts });
   redirect(`/d/${id}/listing`);
+}
+
+/** "Your listing" on the plan: keep the URL only if it passes the outbound allowlist; blank clears it. */
+export async function saveListingUrl(formData: FormData) {
+  const id = String(formData.get("id"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const { journey } = await loadJourney(id);
+  const raw = String(formData.get("url") ?? "");
+  if (raw.trim() === "") {
+    const rest = { ...journey };
+    delete rest.listingUrl;
+    await save(id, rest);
+    redirect(`/d/${id}`);
+  }
+  const url = validateListingUrl(raw);
+  if (!url) redirect(`/d/${id}?url=invalid`);
+  await save(id, { ...journey, listingUrl: url });
+  redirect(`/d/${id}`);
 }

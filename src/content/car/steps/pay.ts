@@ -7,7 +7,7 @@ import { fact } from "../facts.ts";
 import { carPrice, milesFor, yearsKept } from "./shared.ts";
 import { choseUsed, chosenModelPrice, REPAIR_RESERVE, RESERVE_FACTS } from "./which.ts";
 
-const LOAN_MONTHS = 60;
+export const LOAN_MONTHS = 60;
 
 const APR_USED: Record<string, string> = {
   excellent: "experian-apr-used-super-prime",
@@ -48,7 +48,8 @@ const DOWN: Record<string, (price: number) => number> = {
   fifth: (price) => price * 0.2,
 };
 
-function numbers(ctx: Ctx) {
+/** The loan inputs and results for these answers (also used by the plan's cost block). */
+export function numbers(ctx: Ctx) {
   const price = carPrice(ctx, chosenModelPrice);
   const years = yearsKept(ctx);
   const months = years * 12;

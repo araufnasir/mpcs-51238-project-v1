@@ -4,6 +4,10 @@ import { makeCtx, roadmap, type StepStatus } from "@/lib/engine/engine";
 import { choose } from "@/app/d/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { loadJourney } from "@/lib/journeys";
+import { PlanCostBlock } from "@/components/plan-cost";
+import { planCost } from "@/content/car/tco";
+import { FindIt } from "@/components/find-it";
+import { findLinks } from "@/content/car/find";
 import { btn, eyebrow, h1, page } from "@/lib/ui";
 
 export const metadata = { title: "Your roadmap · Which Way" };
@@ -16,8 +20,9 @@ const LABEL: Record<StepStatus, string> = {
   "coming-next": "Coming next",
 };
 
-export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
+export default async function Roadmap({ params, searchParams }: PageProps<"/d/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
   const { title, journey } = await loadJourney(id);
   const rows = roadmap(carChain, journey);
   const ctx = makeCtx(carChain, journey);
@@ -31,6 +36,7 @@ export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
     return step.model(ctx).options.find((o) => o.id === choice)?.name ?? step.optionName?.(choice);
   };
   const plan = rows.filter((r) => r.status === "done");
+  const cost = journey.choices.whether === "car" ? planCost(ctx) : null;
 
   return (
     <div className={page}>
@@ -52,6 +58,16 @@ export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
             {carChain.planNext(ctx, (s) => nameOf(s, ctx.choice(s)))}
           </p>
           {journey.choices.whether === "nocar" ? <ExploreAnyway id={id} /> : null}
+          {cost ? <PlanCostBlock id={id} cost={cost} /> : null}
+          {cost ? (
+            <FindIt
+              id={id}
+              links={findLinks(ctx)}
+              listingUrl={journey.listingUrl}
+              listing={journey.listing}
+              urlError={sp.url === "invalid"}
+            />
+          ) : null}
         </section>
       ) : (
         <p className="mt-4 text-lg leading-relaxed text-muted">

@@ -130,6 +130,26 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
   - The title fee, registration fee and title-transfer steps are **not verified**: ilsos.gov returned 403 to our fetch tool, and we didn't try to get around it. The app tells people to check ilsos.gov and quotes no fees.
 - **NHTSA recall lookup by VIN:** nhtsa.gov returned 403, so the app doesn't cite it. The recall item points to NHTSA's site and quotes only the sourced 2024 recall total.
 
+### Certified pre-owned eligibility (`research/cpo-rules.ts`)
+
+- **Sourced from official pages:**
+  - Kia: up to 6 years and 80,000 miles. The page also has an "or" wording; we used the stricter "and".
+  - Ford Blue Advantage Gold: under 6 years and 80,000 miles.
+  - The fact-checking was done by the same agent that found these facts, not a separate checker.
+- **Not sourced, so CPO is never offered for these makes:** Toyota, Honda, Chevrolet, Tesla (official pages returned 403), and Hyundai, Mazda, Subaru (official pages state no age or mileage limits).
+- **Typical mileage** for the check is the car's age × KBB's 12,200 miles a year, an estimate.
+
+### "Find it" links (`src/content/car/find.ts`)
+
+- **Cars.com filtered search:** verified on 2026-12-01 with a real example (Toyota Corolla 2011-2013 under $9,000).
+  - We drop the ZIP parameter, because we don't collect location.
+  - Only single-word model names use the filter. Others (CR-V, F-150, Model 3…) get Cars.com's plain search page plus what to type.
+- **CarGurus and Autotrader:** no filter format could be verified (CarGurus uses opaque ids; Autotrader blocked the fetch), so both link to the plain site with what to type.
+- **Facebook Marketplace:** the plain vehicles category page, offered for budgets of $10,000 or less.
+- **New-car inventory pages:** verified for Hyundai, Subaru, Kia, Ford (dealer locator) and Mazda. Mazda's page showed a maintenance message when fetched.
+  - Toyota, Honda, Chevrolet and Tesla returned 403, so those link to the maker's home page.
+- **CPO search pages:** Kia and Ford only.
+
 ## Looked for, not found (gaps the app works around)
 
 - Average rideshare trip cost and monthly parking cost.
