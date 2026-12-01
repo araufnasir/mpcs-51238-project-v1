@@ -466,7 +466,8 @@ test("the plan's cost block matches tco.ts inputs and loanPayment", async () => 
 
 test("Find it links: allowlisted https hosts, encoded values from validated data, nothing else", async () => {
   const { findLinks } = await import("./find.ts");
-  const { allowedHost } = await import("../../lib/outbound.ts");
+  const { allowedHost, ALLOWED_HOSTS } = await import("../../lib/outbound.ts");
+  const used = new Set<string>();
   for (const v of VERSIONS_ALL) {
     for (const budget of ["5to10", "10to20", "over30", "unsure"]) {
       const ctx = makeCtx(carChain, { ...emptyJourney(), answers: { budget }, choices: { whether: "car" as const, which: v.id } });
@@ -474,6 +475,7 @@ test("Find it links: allowlisted https hosts, encoded values from validated data
         const u = new URL(l.href);
         assert.equal(u.protocol, "https:");
         assert.ok(allowedHost(u.hostname), `${v.id}: ${u.hostname} not allowed`);
+        used.add(u.hostname);
         assert.equal(u.username + u.password, "");
         assert.ok(![...u.searchParams.keys()].some((k) => /^(utm_|aff|ref|tag|clickid)/i.test(k)), `${l.href} has tracking`);
         for (const [k, val] of u.searchParams) {
@@ -486,6 +488,8 @@ test("Find it links: allowlisted https hosts, encoded values from validated data
       }
     }
   }
+  // The allowlist is exactly the hosts we link to: nothing allowed that no link needs.
+  assert.deepEqual([...used].sort(), [...ALLOWED_HOSTS].sort());
   // Hostile or unknown input can't produce links: the journey sanitizer drops it before it gets here.
   const hostile = sanitizeJourney(carChain, {
     chain: "car",

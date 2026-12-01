@@ -1,34 +1,35 @@
 // Outbound links: built only for a fixed allowlist of domains, from validated model data, with every
 // parameter encoded by URL/URLSearchParams. No affiliate or tracking parameters, ever.
 
-/** Registrable domains we link to. A host matches if it is the domain or a subdomain of it. */
-export const ALLOWED_DOMAINS = [
-  "cargurus.com",
-  "cars.com",
-  "autotrader.com",
-  "facebook.com",
-  "toyota.com",
-  "toyotacertified.com",
-  "honda.com",
-  "hondacertified.com",
-  "hyundaiusa.com",
-  "mazdausa.com",
-  "subaru.com",
-  "kia.com",
-  "ford.com",
-  "chevrolet.com",
-  "tesla.com",
+/**
+ * Exact hostnames we link to: only the hosts the links in content/car/find.ts actually use. No
+ * subdomain wildcards, so redirectors on the same registrable domain (l.facebook.com, click.*, ...)
+ * can never pass, either in a link we build or in a listing URL someone pastes.
+ */
+export const ALLOWED_HOSTS = [
+  "www.cars.com",
+  "www.cargurus.com",
+  "www.autotrader.com",
+  "www.facebook.com",
+  "www.toyota.com",
+  "automobiles.honda.com",
+  "www.hyundaiusa.com",
+  "www.mazdausa.com",
+  "www.subaru.com",
+  "www.kia.com",
+  "www.ford.com",
+  "www.chevrolet.com",
+  "www.tesla.com",
 ] as const;
 
 export const MAX_LISTING_URL = 500;
 
 export function allowedHost(host: string): boolean {
-  const h = host.toLowerCase();
-  return ALLOWED_DOMAINS.some((d) => h === d || h.endsWith(`.${d}`));
+  return (ALLOWED_HOSTS as readonly string[]).includes(host.toLowerCase());
 }
 
 /**
- * A listing URL the person pasted: kept only if it's https, on an allowed domain, has no embedded
+ * A listing URL the person pasted: kept only if it's https, on an allowed host, has no embedded
  * credentials, and is at most 500 characters. Returns the normalized URL, or null to reject it.
  */
 export function validateListingUrl(input: unknown): string | null {

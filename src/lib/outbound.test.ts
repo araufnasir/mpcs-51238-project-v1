@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowedHost, buildUrl, MAX_LISTING_URL, validateListingUrl } from "./outbound.ts";
+import { ALLOWED_HOSTS, allowedHost, buildUrl, MAX_LISTING_URL, validateListingUrl } from "./outbound.ts";
 
 test("listing URL: accepts https on an allowed domain", () => {
   assert.equal(
@@ -20,6 +20,10 @@ test("listing URL: rejects javascript:, data:, http, other domains, lookalikes a
     "https://evil.example/x",
     "https://cargurus.com.evil.example/x",
     "https://evilcargurus.com/x",
+    "https://l.facebook.com/l.php?u=https%3A%2F%2Fevil.example",
+    "https://cargurus.com/x",
+    "https://evil.www.cars.com/x",
+    "https://www.cars.com./x",
     "https://www.cargurus.com@evil.example/x",
     "https://user:pass@www.cargurus.com/x",
     "https://www.cargurus.com:8443/x",
@@ -50,4 +54,12 @@ test("buildUrl: only allowed hosts, every value encoded, no injected parameters 
   assert.equal(p.hostname, "www.cars.com");
   assert.ok(!p.pathname.includes("<"));
   assert.ok(allowedHost("www.toyota.com") && !allowedHost("toyota.com.example"));
+});
+
+test("allowlist: exact hostnames only, no subdomain wildcards", () => {
+  for (const h of ALLOWED_HOSTS) assert.ok(allowedHost(h) && allowedHost(h.toUpperCase()), h);
+  for (const h of ["facebook.com", "l.facebook.com", "m.facebook.com", "cars.com", "click.cars.com", "a.www.kia.com", "honda.com", "toyotacertified.com", ""]) {
+    assert.equal(allowedHost(h), false, `${h} should not be allowed`);
+  }
+  assert.throws(() => buildUrl("l.facebook.com", "/l.php"));
 });
