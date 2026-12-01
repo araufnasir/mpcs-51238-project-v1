@@ -176,7 +176,7 @@ test("an option you chose against the recommendation is kept when an earlier cha
   if (pay.model(makeCtx(carChain, swapped)).options.some((o) => o.id === other.id)) assert.equal(swapped.choices.pay, other.id);
 });
 
-test("Wait and keep this plan: marked waiting, nothing else changes; any later change brings it back", () => {
+test("Save for later: marked waiting, nothing else changes; any later change brings it back", () => {
   const plan = finish(USED_SUV);
   const parked = sanitizeJourney(carChain, park(plan));
   assert.equal(parked.waiting, true);

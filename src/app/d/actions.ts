@@ -153,7 +153,7 @@ export async function swapCar(formData: FormData) {
   redirect(`/d/${id}`);
 }
 
-/** "Wait and keep this plan": keep everything as it is, marked as waiting. */
+/** "Save for later": keep everything as it is, marked as saved for later (no reminders). */
 export async function parkPlan(formData: FormData) {
   const id = String(formData.get("id"));
   if (!isUuid(id)) throw new Error("Bad request");

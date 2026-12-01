@@ -146,7 +146,7 @@ export function applyRelax(chain: Chain, journey: Journey, stepId: string, chang
   return settle(chain, journey, active(after), stepIndex(chain, step.id));
 }
 
-/** "Wait and keep this plan": nothing else changes. */
+/** "Save for later": nothing else changes. */
 export function park(journey: Journey): Journey {
   return { ...journey, waiting: true };
 }

@@ -7,7 +7,7 @@ import { btn, eyebrow } from "@/lib/ui";
 
 /**
  * Three ways out when the recommended car isn't in stock: the next best cars on your shortlist, a wider
- * search (the same relaxations as the no-match fixes), or wait and keep the plan. Each comes back to the plan.
+ * search (the same relaxations as the no-match fixes), or save the plan for later. Each comes back to the plan.
  */
 export function CantFindIt({
   id,
@@ -80,16 +80,17 @@ export function CantFindIt({
         <p className={eyebrow}>Not now</p>
         {waiting ? (
           <p className="mt-3 text-sm">
-            You&apos;re waiting, and this plan is kept as it is.{" "}
+            Saved for later. It&apos;s shown in{" "}
             <Link href="/decisions" className={btn.quiet}>
               My decisions
             </Link>
+            .
           </p>
         ) : (
           <form action={parkPlan} className="mt-3">
             <input type="hidden" name="id" value={id} />
             <SubmitButton className={btn.secondary} pendingText="Saving…">
-              Wait and keep this plan
+              Save for later
             </SubmitButton>
           </form>
         )}

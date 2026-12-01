@@ -49,11 +49,11 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
 
       {journey.waiting ? (
         <p role="status" className="mt-6 rounded-2xl bg-stone px-4 py-3 text-sm">
-          You&apos;re waiting on this one. The plan below is kept as it is; it&apos;s in{" "}
+          Saved for later. This plan is saved as it is and shown in{" "}
           <Link href="/decisions" className={btn.quiet}>
             My decisions
-          </Link>{" "}
-          when you&apos;re ready.
+          </Link>
+          .
         </p>
       ) : null}
 

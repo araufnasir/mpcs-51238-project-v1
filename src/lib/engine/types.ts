@@ -19,7 +19,7 @@ export type Journey = {
   listingUrl?: string;
   /** Earlier choices a step's current choice replaced, newest first (at most MAX_REPLACED), shown as "was: ...". */
   replaced?: Partial<Record<StepId, string[]>>;
-  /** "Wait and keep this plan": the plan is kept as it is until the person comes back to it. */
+  /** "Save for later": the plan is saved as it is and shown in My decisions as "Saved for later". */
   waiting?: true;
 };
 
