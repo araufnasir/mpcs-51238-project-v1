@@ -46,7 +46,17 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
 - **`seg-ev-*`**
   - Source: AAA's *electric compact SUV* column, which the app also applies to the Model 3 sedan.
 
+- **Used prices** (`*-used-price`, 2023 models; the Equinox EV is 2024)
+  - Source: CarGurus' nationwide average **asking** prices on 2026-11-30, excluding dealer fees. They are not transaction prices, and the mileage and trim mix aren't stated.
+  - Each page shows a few slightly different averages (about 1% apart); we used the dated headline figure.
+  - The Equinox EV page also includes some 2025 listings.
+- **Used running costs**
+  - No credible source was found for maintenance on older cars, so used cars use AAA's new-car insurance and maintenance averages. The app says to treat used totals as a floor (AAA: budget more for an older car).
+
 ### Step 4: Pay
+
+- **KBB depreciation curve** (`dep-pct-year-1` to `-5`)
+  - The page shows no publication date; asOf is "2026" from the page footer.
 
 - **Edmunds figures** (84-month share, down payment, APR)
   - Source: a financialcontent.com copy of the Edmunds press release; the GlobeNewswire original returned 403.

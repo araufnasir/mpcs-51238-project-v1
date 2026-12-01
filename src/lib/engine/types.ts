@@ -60,6 +60,10 @@ export type StepModel = {
   criteria: { id: string; name: string; weight: number }[];
   cells: Record<string, Record<string, Cell>>; // optionId -> criterionId -> cell
   numbers: NumberLine[];
+  /** Plain note shown with the verdict, e.g. why the shortlist changed (budget fallbacks). */
+  notice?: string;
+  /** Set when fewer than two options are possible: shown instead of a verdict. */
+  empty?: string;
 };
 
 export type ChecklistItem = { text: string; factIds: string[] };

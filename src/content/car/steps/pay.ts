@@ -5,12 +5,20 @@ import { amountsToRatings, interestPaid, loanPayment, usd } from "../../../lib/e
 import { research } from "../research/pay.ts";
 import { fact } from "../facts.ts";
 import { carPrice, yearsKept } from "./shared.ts";
-import { chosenModelPrice } from "./which.ts";
+import { choseUsed, chosenModelPrice } from "./which.ts";
 import { milesFor } from "./whether.ts";
 
 const LOAN_MONTHS = 60;
 
-const APR_FACT: Record<string, string> = {
+const APR_USED: Record<string, string> = {
+  excellent: "experian-apr-used-super-prime",
+  good: "experian-apr-used-prime",
+  fair: "experian-apr-used-near-prime",
+  low: "experian-apr-used-subprime",
+  unsure: "experian-apr-used-overall",
+};
+
+const APR_NEW: Record<string, string> = {
   excellent: "experian-apr-new-super-prime",
   good: "experian-apr-new-prime",
   fair: "experian-apr-new-near-prime",
@@ -23,7 +31,8 @@ function numbers(ctx: Ctx) {
   const price = carPrice(ctx, chosenModelPrice);
   const years = yearsKept(ctx);
   const months = years * 12;
-  const aprId = APR_FACT[ctx.answer("credit")];
+  const used = choseUsed(ctx);
+  const aprId = (used ? APR_USED : APR_NEW)[ctx.answer("credit")];
   const apr = fact(aprId);
   const down = Math.min(fact("edmunds-down-payment-new"), price.value);
   const principal = price.value - down;

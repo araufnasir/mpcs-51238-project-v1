@@ -56,7 +56,7 @@ test("models are well-formed: every option rated 1-5 on every criterion, and has
   for (const step of built) {
     for (const j of journeysFor(step)) {
       const m = step.model(makeCtx(carChain, j));
-      assert.ok(m.options.length >= 2, `${step.id} needs 2+ options`);
+      assert.ok(m.options.length >= 2 || m.empty, `${step.id} needs 2+ options or an "empty" message`);
       for (const o of m.options) {
         assert.ok(step.allOptionIds.includes(o.id), `${step.id} option ${o.id} not in allOptionIds`);
         for (const c of m.criteria) {
@@ -67,7 +67,8 @@ test("models are well-formed: every option rated 1-5 on every criterion, and has
       for (const c of m.criteria) assert.ok(c.weight >= 1 && c.weight <= 5, `${step.id} ${c.id} weight`);
     }
     for (const id of step.allOptionIds) {
-      assert.ok(step.research.dissent.some((d) => d.optionId === id), `${step.id} has no dissent for ${id}`);
+      const a = step.against(id, makeCtx(carChain, emptyJourney()));
+      assert.ok(a && a.text.length > 0, `${step.id} has no case against ${id}`);
     }
   }
 });
@@ -119,4 +120,45 @@ test("verdict copy stays short: reasons and the case against are 1-2 sentences, 
       }
     }
   }
+});
+
+test("step 3 never shortlists a car over budget, and says so when it falls back", async () => {
+  const { shortlist, BUDGET_CAP, VERSIONS } = await import("./steps/which.ts");
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  for (const j of journeysFor(which)) {
+    const ctx = makeCtx(carChain, j);
+    const cap = BUDGET_CAP[ctx.answer("budget")];
+    const list = shortlist(ctx);
+    for (const v of list.versions) {
+      const m = which.model(ctx);
+      const total = m.numbers.find((n) => n.id === `${v.id}-total`);
+      assert.ok(total, `${v.id} has a total`);
+      const price = which.priceInputs!(ctx).find((p) => p.id === v.id)!.listed;
+      assert.ok(price <= cap, `${v.id} at ${price} is over the ${cap} budget`);
+    }
+    if (ctx.answer("new-used") === "new" && list.versions.some((v) => v.used)) {
+      assert.match(list.notice ?? "", /No new/, "falling back to used must be said plainly");
+    }
+  }
+  // Under $20k no new car fits: the shortlist is used, with a notice.
+  const j = { ...emptyJourney(), answers: { budget: "under20", "new-used": "new", space: "small", charging: "no" } };
+  const list = shortlist(makeCtx(carChain, j));
+  assert.ok(list.versions.length >= 2 && list.versions.every((v) => v.used));
+  assert.ok(list.notice);
+  // A price you enter counts too: quote the Elantra above budget and it drops out.
+  const j2 = { ...j, prices: { "elantra-used": 25_000 } };
+  assert.ok(!shortlist(makeCtx(carChain, j2)).versions.some((v) => v.id === "elantra-used"));
+  assert.ok(VERSIONS.length === 18);
+});
+
+test("step 3's choice carries into step 4: its price, and used-car loan rates for a used car", () => {
+  const pay = carChain.steps.find((s) => s.id === "pay")!;
+  const base = { ...emptyJourney(), answers: { credit: "good", savings: "no" } };
+  const used = pay.model(makeCtx(carChain, { ...base, choices: { whether: "buy" as const, which: "cx5-used" } }));
+  const price = used.numbers.find((n) => n.id === "price")!;
+  assert.equal(price.value, 24496);
+  assert.ok(used.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-used-prime"));
+  const fresh = pay.model(makeCtx(carChain, { ...base, choices: { whether: "buy" as const, which: "cx5" }, prices: { cx5: 30000 } }));
+  assert.equal(fresh.numbers.find((n) => n.id === "price")!.value, 30000);
+  assert.ok(fresh.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-new-prime"));
 });

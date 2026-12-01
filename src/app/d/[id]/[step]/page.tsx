@@ -3,7 +3,7 @@ import { carChain } from "@/content/car/chain";
 import { canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict } from "@/lib/engine/engine";
 import { loadJourney } from "@/lib/journeys";
 import { QuestionScreen } from "./question-screen";
-import { VerdictScreen } from "./verdict-screen";
+import { NothingFits, VerdictScreen } from "./verdict-screen";
 
 export default async function StepPage({ params, searchParams }: PageProps<"/d/[id]/[step]">) {
   const { id, step: stepId } = await params;
@@ -33,6 +33,11 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
         backHref={prev ? `/d/${id}/${step.id}?q=${prev.id}` : `/d/${id}`}
       />
     );
+  }
+
+  const model = step.model(ctx);
+  if (model.empty || model.options.length < 2) {
+    return <NothingFits id={id} step={step} message={model.empty ?? "Nothing fits these answers."} firstQuestion={asked[0]?.id} />;
   }
 
   return (

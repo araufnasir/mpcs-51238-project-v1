@@ -153,7 +153,8 @@ export function rank(model: StepModel): Ranked[] {
 }
 
 export function leaderOf(step: StepSpec, ctx: Ctx): string {
-  return rank(step.model(ctx))[0].optionId;
+  const m = step.model(ctx);
+  return m.options.length < 2 ? "" : rank(m)[0].optionId;
 }
 
 /** Same journey with one answer changed. */
@@ -254,6 +255,7 @@ export function findFlip(
       if (a.id === current) continue;
       const alt = makeCtx(chain, withAnswer(journey, qid, a.id));
       const altModel = step.model(alt);
+      if (altModel.options.length < 2) continue;
       const altLeader = rank(altModel)[0].optionId;
       if (altLeader !== leaderId) {
         const name = altModel.options.find((o) => o.id === altLeader)?.name ?? model.options.find((o) => o.id === altLeader)?.name ?? altLeader;

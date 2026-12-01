@@ -62,6 +62,12 @@ export function VerdictScreen({
         </p>
       </div>
 
+      {v.model.notice ? (
+        <p role="status" className="mt-8 rounded-2xl bg-stone px-4 py-3 text-sm">
+          {v.model.notice}
+        </p>
+      ) : null}
+
       <p className={`${eyebrow} mt-10 text-accent`}>Our recommendation</p>
       <h1 className={`${h1} mt-2`}>{v.leader.name}.</h1>
       <p className="mt-3 text-lg leading-relaxed text-muted">{v.summary}</p>
@@ -224,6 +230,35 @@ export function VerdictScreen({
           Show my work →
         </Link>
       </p>
+    </div>
+  );
+}
+
+/** When the answers leave fewer than two options (e.g. nothing fits the budget): say so plainly. */
+export function NothingFits({
+  id,
+  step,
+  message,
+  firstQuestion,
+}: {
+  id: string;
+  step: StepSpec;
+  message: string;
+  firstQuestion?: string;
+}) {
+  return (
+    <div className={page}>
+      <Link href={`/d/${id}`} className="text-sm font-medium text-muted hover:text-ink">
+        ← Roadmap
+      </Link>
+      <p className={`${eyebrow} mt-10`}>Step {step.n} · {step.short}</p>
+      <h1 className={`${h1} mt-2`}>Nothing fits yet.</h1>
+      <p className="mt-3 text-lg leading-relaxed text-muted">{message}</p>
+      {firstQuestion ? (
+        <Link href={`/d/${id}/${step.id}?q=${firstQuestion}`} className={`${btn.primary} mt-8`}>
+          Change my answers
+        </Link>
+      ) : null}
     </div>
   );
 }
