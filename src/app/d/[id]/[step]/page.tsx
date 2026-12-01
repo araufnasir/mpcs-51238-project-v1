@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { carChain } from "@/content/car/chain";
 import { blockers, canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict, visibleAnswers } from "@/lib/engine/engine";
 import { loadJourney } from "@/lib/journeys";
+import { answerChangesLater, nextBest, widenFixes } from "@/lib/engine/alternatives";
 import { QuestionScreen } from "./question-screen";
 import { NothingFits, VerdictScreen } from "./verdict-screen";
 
@@ -23,6 +24,12 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
   if (question) {
     const index = Math.max(0, asked.findIndex((q) => q.id === question.id));
     const prev = index > 0 ? asked[index - 1] : undefined;
+    // Only when a different answer would alter a later step's saved choice (reopened from the plan).
+    const changesLater = new Set(
+      visibleAnswers(question, ctx)
+        .filter((a) => a.id !== ctx.answer(question.id) && answerChangesLater(carChain, journey, question.id, a.id))
+        .map((a) => a.id),
+    );
     return (
       <QuestionScreen
         id={id}
@@ -36,6 +43,7 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
         answers={visibleAnswers(question, ctx)}
         note={question.note?.(ctx)}
         chipOptions={question.chips?.options.filter((o) => !(question.chips?.hidden?.(ctx) ?? []).includes(o.id))}
+        changesLater={changesLater}
       />
     );
   }
@@ -52,6 +60,12 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
       journey={journey}
       verdict={verdict(carChain, step, journey)}
       priceError={sp.price === "invalid"}
+      review={sp.review === "1"}
+      cantFind={
+        step.id === "buy" && journey.choices.whether === "car" && journey.choices.which
+          ? { next: nextBest(carChain, journey), fixes: widenFixes(carChain, journey) }
+          : undefined
+      }
     />
   );
 }

@@ -71,4 +71,4 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 ## What's next
 - **Other chains:** a job offer, renting vs buying, paying down debt vs investing, grad school.
 - **Visuals and motion.**
-- **Live inventory,** if a licensed feed becomes available.
+- **Live inventory and more non-linear paths:** "Can't find it?" now offers the next-best cars, a wider search or waiting, and any step can be reopened from the plan. With a licensed inventory feed, it could check which cars are actually in stock near you, and more paths could start from the plan (for example, revisiting a single question without reopening its step).

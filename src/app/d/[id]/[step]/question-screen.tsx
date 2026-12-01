@@ -20,6 +20,7 @@ export function QuestionScreen({
   answers,
   chipOptions,
   note,
+  changesLater,
 }: {
   id: string;
   step: StepSpec;
@@ -33,6 +34,8 @@ export function QuestionScreen({
   answers: QuestionSpec["answers"];
   chipOptions?: { id: string; label: string }[];
   note?: string;
+  /** Answers that would alter a later step's saved choice. */
+  changesLater?: Set<string>;
 }) {
   return (
     <div className={page}>
@@ -57,6 +60,10 @@ export function QuestionScreen({
       <h1 className={`${h1} mt-10`}>{question.prompt}</h1>
       {question.help ? <p className="mt-3 text-lg text-muted">{question.help}</p> : null}
 
+      {question.chips && changesLater?.size ? (
+        <p className="mt-4 text-sm text-muted">Some changes here change your later steps; we&apos;ll update them when you save.</p>
+      ) : null}
+
       {question.chips && chipOptions ? (
         <ChipPicker
           action={answer}
@@ -79,7 +86,12 @@ export function QuestionScreen({
                   current === a.id ? "border-accent bg-accent-soft" : "border-line bg-white hover:border-ink/30"
                 }`}
               >
-                <span>{a.label}</span>
+                <span>
+                  {a.label}
+                  {changesLater?.has(a.id) ? (
+                    <span className="block text-sm text-muted">This changes your later steps</span>
+                  ) : null}
+                </span>
                 {current === a.id ? <span className="text-sm text-accent">Your answer</span> : null}
               </SubmitButton>
             </form>

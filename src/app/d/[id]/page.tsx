@@ -8,6 +8,8 @@ import { PlanCostBlock } from "@/components/plan-cost";
 import { planCost } from "@/content/car/tco";
 import { FindIt } from "@/components/find-it";
 import { findLinks } from "@/content/car/find";
+import { CantFindIt } from "@/components/cant-find-it";
+import { nextBest, widenFixes } from "@/lib/engine/alternatives";
 import { btn, eyebrow, h1, page } from "@/lib/ui";
 
 export const metadata = { title: "Your roadmap · Which Way" };
@@ -36,6 +38,8 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
     return step.model(ctx).options.find((o) => o.id === choice)?.name ?? step.optionName?.(choice);
   };
   const plan = rows.filter((r) => r.status === "done");
+  const was = (stepId: string) =>
+    (journey.replaced?.[stepId as keyof typeof journey.replaced] ?? []).map((c) => nameOf(stepId, c)).filter(Boolean);
   const cost = journey.choices.whether === "car" ? planCost(ctx) : null;
 
   return (
@@ -43,13 +47,28 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
       <p className={eyebrow}>{finished && !comingNext ? "Your plan" : "Your roadmap"}</p>
       <h1 className={`${h1} mt-3`}>&ldquo;{title}&rdquo;</h1>
 
+      {journey.waiting ? (
+        <p role="status" className="mt-6 rounded-2xl bg-stone px-4 py-3 text-sm">
+          Saved for later. This plan is saved as it is and shown in{" "}
+          <Link href="/decisions" className={btn.quiet}>
+            My decisions
+          </Link>
+          .
+        </p>
+      ) : null}
+
       {finished && !comingNext ? (
         <section className="mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
           <ul className="space-y-2">
             {plan.map((r) => (
               <li key={r.step.id} className="flex justify-between gap-4">
                 <span className="text-muted">{r.step.short}</span>
-                <span className="text-right font-medium">{nameOf(r.step.id, r.choice)}</span>
+                <span className="text-right">
+                  <span className="font-medium">{nameOf(r.step.id, r.choice)}</span>
+                  {was(r.step.id).length ? (
+                    <span className="block text-sm text-muted">was: {was(r.step.id).join(", ")}</span>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>
@@ -66,6 +85,15 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
               listingUrl={journey.listingUrl}
               listing={journey.listing}
               urlError={sp.url === "invalid"}
+            />
+          ) : null}
+          {cost ? (
+            <CantFindIt
+              id={id}
+              pickName={nameOf("which", ctx.choice("which")) ?? "car"}
+              next={nextBest(carChain, journey)}
+              fixes={widenFixes(carChain, journey)}
+              waiting={!!journey.waiting}
             />
           ) : null}
         </section>
@@ -112,12 +140,20 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
                   {status === "done" && choiceName ? `You chose: ${choiceName}` : step.goal}
                 </p>
               </div>
+              {status === "done" ? (
+                <span className="shrink-0 self-center rounded-full border border-line px-3 py-1 text-sm font-medium text-muted">
+                  Reopen
+                </span>
+              ) : null}
             </div>
           );
           return (
             <li key={step.id}>
               {open ? (
-                <Link href={`/d/${id}/${step.id}`} aria-label={`Step ${step.n}: ${step.title} (${LABEL[status]})`}>
+                <Link
+                  href={status === "done" ? `/d/${id}/${step.id}?review=1` : `/d/${id}/${step.id}`}
+                  aria-label={`Step ${step.n}: ${step.title} (${status === "done" ? "reopen with your answers" : LABEL[status]})`}
+                >
                   {body}
                 </Link>
               ) : (

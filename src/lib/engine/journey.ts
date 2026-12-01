@@ -8,6 +8,7 @@ import { validateListingUrl } from "../outbound.ts";
 import type { Chain, Journey, StepId } from "./types.ts";
 
 const MAX_PRICE = 500_000;
+export const MAX_REPLACED = 3;
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
@@ -62,5 +63,21 @@ export function sanitizeJourney(chain: Chain, data: unknown): Journey {
   }
   const listingUrl = validateListingUrl(data.listingUrl);
   if (listingUrl) out.listingUrl = listingUrl;
+
+  // Previous picks: only real option ids for that step, never the current choice, no repeats, capped.
+  if (isRecord(data.replaced)) {
+    const replaced: NonNullable<Journey["replaced"]> = {};
+    for (const step of chain.steps) {
+      if (!Object.hasOwn(data.replaced, step.id)) continue;
+      const list = data.replaced[step.id];
+      if (!Array.isArray(list)) continue;
+      const ids = [...new Set(list.filter((x): x is string => typeof x === "string" && step.allOptionIds.includes(x)))]
+        .filter((x) => x !== out.choices[step.id as StepId])
+        .slice(0, MAX_REPLACED);
+      if (ids.length) replaced[step.id as StepId] = ids;
+    }
+    if (Object.keys(replaced).length) out.replaced = replaced;
+  }
+  if (data.waiting === true) out.waiting = true;
   return out;
 }

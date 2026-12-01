@@ -17,6 +17,10 @@ export type Journey = {
   listing?: ListingFacts;
   /** A listing URL the person found: https and on the outbound allowlist only. */
   listingUrl?: string;
+  /** Earlier choices a step's current choice replaced, newest first (at most MAX_REPLACED), shown as "was: ...". */
+  replaced?: Partial<Record<StepId, string[]>>;
+  /** "Save for later": the plan is saved as it is and shown in My decisions as "Saved for later". */
+  waiting?: true;
 };
 
 export type AnswerSpec = {

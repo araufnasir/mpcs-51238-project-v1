@@ -11,6 +11,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 function progress(journey: Parameters<typeof roadmap>[1]): string {
   const rows = roadmap(carChain, journey);
+  if (journey.waiting) return "Saved for later";
   const current = rows.find((r) => r.status === "current");
   if (current) return `Up now: step ${current.step.n}, ${current.step.short.toLowerCase()}`;
   if (journey.choices.whether === "nocar") return "Done: no car";

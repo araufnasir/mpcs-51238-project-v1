@@ -7,6 +7,7 @@ import { carChain } from "@/content/car/chain";
 import { DEFAULT_LINE, routeLine } from "@/content/landing";
 import { canOpen, emptyJourney, getStep, makeCtx, stepQuestions, visibleAnswers } from "@/lib/engine/engine";
 import { sanitizeJourney } from "@/lib/engine/journey";
+import { applyAnswer, applyChoice, applyRelax, park, swapTo } from "@/lib/engine/alternatives";
 import type { Journey } from "@/lib/engine/types";
 import { isUuid } from "@/lib/decision-data";
 import { loadJourney } from "@/lib/journeys";
@@ -71,7 +72,8 @@ export async function answer(formData: FormData) {
   const ctx = makeCtx(carChain, journey);
   const q = stepQuestions(step, ctx).find((x) => x.id === qid);
   if (!q || !visibleAnswers(q, ctx).some((a) => a.id === aid)) throw new Error("Bad request");
-  await save(id, { ...journey, answers: { ...journey.answers, [qid]: aid } });
+  // Later steps keep their choices unless this answer changes what they'd recommend (see settle).
+  await save(id, applyAnswer(carChain, journey, qid, aid));
   redirect(`/d/${id}/${step.id}`);
 }
 
@@ -86,7 +88,7 @@ export async function choose(formData: FormData) {
   if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
   // Only options this step is actually showing for these answers (e.g. not another segment's model).
   if (!step.model(makeCtx(carChain, journey)).options.some((o) => o.id === optionId)) throw new Error("Bad request");
-  const next = { ...journey, choices: { ...journey.choices, [step.id]: optionId } };
+  const next = applyChoice(carChain, journey, step.id, optionId);
   await save(id, next);
   // e.g. "Explore buying a car anyway" goes straight on to step 2.
   const goTo = getStep(carChain, String(formData.get("next") ?? ""));
@@ -132,16 +134,32 @@ export async function relax(formData: FormData) {
   const step = getStep(carChain, stepId);
   const { journey } = await loadJourney(id);
   if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
-  const changes = formData.getAll("change").map(String).slice(0, 7);
-  let next = journey;
-  for (const change of changes) {
-    const [qid, aid] = change.split("=");
-    const q = step.questions.find((x) => x.id === qid);
-    if (!q || !q.answers.some((a) => a.id === aid)) throw new Error("Bad request");
-    next = { ...next, answers: { ...next.answers, [qid]: aid } };
-  }
+  const next = applyRelax(carChain, journey, step.id, formData.getAll("change").map(String));
+  if (!next) throw new Error("Bad request");
   await save(id, next);
-  redirect(`/d/${id}/${step.id}`);
+  // "Widen the search" on the plan page (or Step 5) comes back to the plan with the new shortlist.
+  redirect(formData.get("back") === "plan" ? `/d/${id}` : `/d/${id}/${step.id}`);
+}
+
+/** "Try the next best": swap the Step 3 pick to a runner-up shown now; Steps 4 and 5 are recomputed. */
+export async function swapCar(formData: FormData) {
+  const id = String(formData.get("id"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const { journey } = await loadJourney(id);
+  if (!canOpen(carChain, journey, "which")) redirect(`/d/${id}`);
+  const next = swapTo(carChain, journey, String(formData.get("option")));
+  if (!next) throw new Error("Bad request");
+  await save(id, next);
+  redirect(`/d/${id}`);
+}
+
+/** "Save for later": keep everything as it is, marked as saved for later (no reminders). */
+export async function parkPlan(formData: FormData) {
+  const id = String(formData.get("id"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const { journey } = await loadJourney(id);
+  await save(id, park(journey));
+  redirect(`/d/${id}`);
 }
 
 /**
