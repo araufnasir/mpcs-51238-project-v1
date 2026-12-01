@@ -80,6 +80,8 @@ export type StepSpec = {
   optionBlurb: Record<string, string>; // one line per option, shown with the recommendation
   nextStep(optionId: string, ctx: Ctx): string;
   checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
+  /** Options whose price the user can override with the price they see. */
+  priceInputs?(ctx: Ctx): { id: string; name: string; listed: number; entered?: number }[];
   research: StepResearch;
 };
 

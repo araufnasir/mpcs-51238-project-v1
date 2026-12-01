@@ -39,7 +39,8 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
   - Source: Consumer Auto.
 - **`rav4-mpg`**
   - Source: Toyota's own estimate.
-  - There's no `rav4-destination` fact; the release didn't state it.
+- **`rav4-destination`** ($1,595)
+  - Source: a Toyota dealer blog quoting Toyota. Toyota's release doesn't give the amount.
 - **`cx5-mpg`**
   - Source: fueleconomy.gov, the only 2026 listing, which is 4WD (26 mpg).
 - **`seg-ev-*`**

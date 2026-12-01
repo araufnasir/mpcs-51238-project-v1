@@ -35,7 +35,15 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
     );
   }
 
-  return <VerdictScreen id={id} step={step} journey={journey} verdict={verdict(carChain, step, journey)} />;
+  return (
+    <VerdictScreen
+      id={id}
+      step={step}
+      journey={journey}
+      verdict={verdict(carChain, step, journey)}
+      priceError={sp.price === "invalid"}
+    />
+  );
 }
 
 export async function generateMetadata({ params }: PageProps<"/d/[id]/[step]">) {

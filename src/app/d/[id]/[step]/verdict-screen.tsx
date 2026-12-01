@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { choose } from "@/app/d/actions";
+import { choose, setPrice } from "@/app/d/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { Sources } from "@/components/sources";
 import { carChain } from "@/content/car/chain";
 import { carried, factsById, makeCtx, stepQuestions, type Verdict } from "@/lib/engine/engine";
 import type { Journey, StepSpec } from "@/lib/engine/types";
-import { btn, card, eyebrow, h1, h2, page } from "@/lib/ui";
+import { usd } from "@/lib/engine/math";
+import { btn, card, eyebrow, h1, h2, input, page } from "@/lib/ui";
 
 /** The whole verdict at once: recommendation, reasons, the case against, what would change it, next step. */
 export function VerdictScreen({
@@ -13,11 +14,13 @@ export function VerdictScreen({
   step,
   journey,
   verdict: v,
+  priceError,
 }: {
   id: string;
   step: StepSpec;
   journey: Journey;
   verdict: Verdict;
+  priceError?: boolean;
 }) {
   const ctx = makeCtx(carChain, journey);
   const chosen = ctx.choice(step.id);
@@ -107,7 +110,51 @@ export function VerdictScreen({
             ? `If ${v.flip.ifText}, I'd recommend ${v.flip.name.toLowerCase()} instead.`
             : "None of your answers on their own would change this. It would take a real change in your situation."}
         </p>
+        {v.priceFlip ? (
+          <p className="mt-3 leading-relaxed">
+            If you found the {v.priceFlip.name} for {usd(v.priceFlip.price)} or less, I&apos;d pick it instead.
+          </p>
+        ) : null}
       </section>
+
+      {step.priceInputs ? (
+        <section className="mt-10">
+          <h2 className={h2}>Seeing a different price?</h2>
+          <p className="mt-2 text-sm text-muted">
+            Enter the out-the-door price you&apos;re quoted and the comparison updates. Leave it blank to use the listed price.
+          </p>
+          {priceError ? (
+            <p role="alert" className="mt-3 rounded-2xl bg-stone px-4 py-3 text-sm">
+              That price doesn&apos;t look right. Enter a number between $1,000 and $500,000.
+            </p>
+          ) : null}
+          <ul className="mt-4 space-y-3">
+            {step.priceInputs(ctx).map((p) => (
+              <li key={p.id}>
+                <form action={setPrice} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="id" value={id} />
+                  <input type="hidden" name="model" value={p.id} />
+                  <label className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium">{p.name}</span>
+                    <span className="block text-xs text-muted">Listed {usd(p.listed)}</span>
+                    <input
+                      name="price"
+                      inputMode="numeric"
+                      defaultValue={p.entered ?? ""}
+                      placeholder={usd(p.listed)}
+                      aria-label={`Price you see for the ${p.name}`}
+                      className={`${input} mt-1`}
+                    />
+                  </label>
+                  <SubmitButton className={btn.secondary} pendingText="Updating…">
+                    Update
+                  </SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {checklist.length ? (
         <section className="mt-10">

@@ -4,7 +4,8 @@ import type { Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
 import { amountsToRatings, interestPaid, loanPayment, usd } from "../../../lib/engine/math.ts";
 import { research } from "../research/pay.ts";
 import { fact } from "../facts.ts";
-import { carPrice, yearsKept, type Price } from "./shared.ts";
+import { carPrice, yearsKept } from "./shared.ts";
+import { chosenModelPrice } from "./which.ts";
 import { milesFor } from "./whether.ts";
 
 const LOAN_MONTHS = 60;
@@ -17,14 +18,9 @@ const APR_FACT: Record<string, string> = {
   unsure: "experian-apr-new-overall",
 };
 
-/** Set by the "which" step once it's built, so pay uses the chosen model's price. */
-let modelPrice: ((ctx: Ctx) => Price | undefined) | undefined;
-export function usePriceFrom(fn: (ctx: Ctx) => Price | undefined) {
-  modelPrice = fn;
-}
 
 function numbers(ctx: Ctx) {
-  const price = carPrice(ctx, modelPrice);
+  const price = carPrice(ctx, chosenModelPrice);
   const years = yearsKept(ctx);
   const months = years * 12;
   const aprId = APR_FACT[ctx.answer("credit")];

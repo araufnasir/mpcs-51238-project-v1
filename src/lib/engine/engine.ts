@@ -165,6 +165,8 @@ export type Verdict = {
   arguments: Argument[];
   counter: { text: string; facts: Fact[]; whyItLoses: string } | null;
   flip: Flip;
+  /** For steps with price inputs: the price at which the runner-up would take the lead. */
+  priceFlip: { optionId: string; name: string; price: number } | null;
   numbers: NumberLine[];
   model: StepModel;
 };
@@ -216,6 +218,7 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     arguments: args,
     counter,
     flip: findFlip(chain, step, journey, leader.optionId, model),
+    priceFlip: findPriceFlip(chain, step, journey, leader.optionId, runnerUp),
     numbers: model.numbers,
     model,
   };
@@ -261,4 +264,29 @@ export function carried(chain: Chain, step: StepSpec, journey: Journey) {
       return { questionId: qid, prompt: q.prompt, label: a.label, from };
     })
     .filter((x) => x !== null);
+}
+
+/** Highest price (to the nearest $100) at which the runner-up would overtake the leader, if any. */
+export function findPriceFlip(
+  chain: Chain,
+  step: StepSpec,
+  journey: Journey,
+  leaderId: string,
+  runnerUp: Ranked,
+): Verdict["priceFlip"] {
+  if (!step.priceInputs) return null;
+  const input = step.priceInputs(makeCtx(chain, journey)).find((p) => p.id === runnerUp.optionId);
+  if (!input) return null;
+  const current = input.entered ?? input.listed;
+  const leads = (price: number) =>
+    leaderOf(step, makeCtx(chain, { ...journey, prices: { ...journey.prices, [input.id]: price } })) === input.id;
+  let lo = Math.round(current * 0.5);
+  if (!leads(lo)) return null;
+  let hi = current;
+  while (hi - lo > 100) {
+    const mid = Math.round((lo + hi) / 2);
+    if (leads(mid)) lo = mid;
+    else hi = mid;
+  }
+  return { optionId: input.id, name: runnerUp.name, price: Math.floor(lo / 100) * 100 };
 }

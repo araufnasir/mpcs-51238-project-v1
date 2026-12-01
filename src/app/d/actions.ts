@@ -93,3 +93,21 @@ export async function deleteJourney(formData: FormData) {
   if (error) throw new Error("Could not delete this decision. Please try again.");
   revalidatePath("/decisions");
 }
+
+/** "Enter the price you see" on the which-car step. Blank clears it back to the listed price. */
+export async function setPrice(formData: FormData) {
+  const id = String(formData.get("id"));
+  const modelId = String(formData.get("model"));
+  const raw = String(formData.get("price") ?? "").replace(/[$,\s]/g, "");
+  if (!isUuid(id) || !carChain.priceable.includes(modelId)) throw new Error("Bad request");
+  const { journey } = await loadJourney(id);
+  if (!canOpen(carChain, journey, "which")) redirect(`/d/${id}`);
+  const prices = Object.fromEntries(Object.entries(journey.prices).filter(([k]) => k !== modelId));
+  if (raw !== "") {
+    const price = Number(raw);
+    if (!Number.isFinite(price) || price < 1000 || price > 500_000) redirect(`/d/${id}/which?price=invalid`);
+    prices[modelId] = Math.round(price);
+  }
+  await save(id, { ...journey, prices });
+  redirect(`/d/${id}/which`);
+}
