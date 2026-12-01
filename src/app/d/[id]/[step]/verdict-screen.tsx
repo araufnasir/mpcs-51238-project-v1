@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { choose, setPrice } from "@/app/d/actions";
 import { Disclosure } from "@/components/disclosure";
+import { OverrideChoices, overrideNote } from "@/components/override-choices";
 import { Sources } from "@/components/sources";
 import { SubmitButton } from "@/components/submit-button";
 import { UsingNote } from "@/components/using-note";
@@ -30,7 +31,8 @@ export function VerdictScreen({
 }) {
   const ctx = makeCtx(carChain, journey);
   const chosen = ctx.choice(step.id);
-  const chosenName = v.ranked.find((r) => r.optionId === chosen)?.name;
+  const chosenName =
+    v.ranked.find((r) => r.optionId === chosen)?.name ?? (chosen ? step.optionName?.(chosen) : undefined);
   const own = stepQuestions(step, ctx).map((q) => ({
     questionId: q.id,
     prompt: q.prompt,
@@ -84,9 +86,7 @@ export function VerdictScreen({
       </p>
 
       {chosen && chosen !== v.leader.optionId ? (
-        <p className="mt-4 text-sm text-muted">
-          You chose {chosenName}. Your current answers point here instead.
-        </p>
+        <p className="mt-4 rounded-2xl bg-stone px-4 py-3 text-sm">{overrideNote(chosenName ?? chosen)}</p>
       ) : null}
 
       <form action={choose} className="mt-8">
@@ -97,6 +97,12 @@ export function VerdictScreen({
           {chosen === v.leader.optionId ? `Keep: ${v.leader.name}` : `Choose: ${v.leader.name}`}
         </SubmitButton>
       </form>
+      <OverrideChoices
+        action={choose}
+        id={id}
+        stepId={step.id}
+        options={v.ranked.filter((r) => r.optionId !== v.leader.optionId)}
+      />
 
       {step.priceInputs ? (
         <section className="mt-10">
@@ -203,23 +209,6 @@ export function VerdictScreen({
               </li>
             ))}
           </ul>
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm font-medium text-muted hover:text-ink">
-              Choose a different option
-            </summary>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {v.ranked.slice(1).map((r) => (
-                <form key={r.optionId} action={choose}>
-                  <input type="hidden" name="id" value={id} />
-                  <input type="hidden" name="step" value={step.id} />
-                  <input type="hidden" name="option" value={r.optionId} />
-                  <SubmitButton className={btn.secondary} pendingText="Saving…">
-                    {r.name}
-                  </SubmitButton>
-                </form>
-              ))}
-            </div>
-          </details>
         </Disclosure>
 
         <Disclosure title="Sources">
