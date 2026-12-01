@@ -12,7 +12,8 @@ A council-style advisor for big decisions. It covers one decision end to end: **
    - **Which:** 22 models across sedans, hatchbacks, SUVs, trucks and minivans, plus older used cars under $10,000.
    - **Pay:** cash, a loan, or a lease.
    - **Buy:** dealer, online, certified pre-owned or a private seller, plus a checklist.
-3. **One-tap questions,** one per screen, with no scores shown while you answer. A question is asked only if its answer could change the result. Answers carry forward between steps.
+3. **One-tap questions,** one per screen, with no scores shown while you answer. A question is asked only if its answer could change the result. Answers carry forward between steps. The body-style question, the verdict and the plan show simple original drawings of each body style (and a bus for "no car").
+   - **Motion:** short CSS-only motion that plays once and is off under `prefers-reduced-motion`.
 4. **The verdict:**
    - the recommendation, with a one-line reason, marked **Clear lead** or **Close call**
    - the strongest counterargument, and why it still wins
@@ -21,7 +22,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
    - when nothing fits, the answers in the way and a one-tap fix
 5. **Show my work:** a read-only page with the computed numbers and every source.
 6. **Saved journeys:** listed under My decisions. From the plan, any done step can be reopened with your answers shown. Later answers aren't cleared, and an answer says "This changes your later steps" only when it would.
-7. **Your plan:** when all five steps are done, you get one summary page. It shows each choice, a next action, and a **Cost** block: price, loan, a repair reserve for used cars, and 5 years of fuel, insurance and upkeep. **Find it** links search Cars.com, CarGurus, Autotrader, Facebook Marketplace or the maker's site for the chosen car. You can also save the link of a listing you found.
+7. **Your plan:** when all five steps are done, you get one summary page. It shows each choice, a next action, and a **Cost** block: price, loan, a repair reserve for used cars, and 5 years of fuel, insurance and upkeep. **Find it** links search Cars.com, CarGurus, Autotrader, Facebook Marketplace or the maker's site for the chosen car. A link that opens a site's home page says so and what to type ("Open CarGurus, then search for: …"). You can also save the link of a listing you found.
    - **Can't find it?** (plan page and Step 5):
      - **Try the next best:** up to two runner-up cars, each with a one-line difference. Switching recomputes Steps 4 and 5, and the old pick shows as "was: ...".
      - **Widen the search:** the smallest relaxations of your own answers that add cars.
@@ -50,6 +51,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
   - `v2` (PR #14): no high-confidence findings.
   - `v2-alternatives` (PR #16, "Can't find it?" and reopening steps): no high-confidence findings.
   - Landing page (PR #15, reviewed after merge): no high-confidence findings. One low-severity fix in `82f717b`: journey titles now drop control, invisible and right-to-left characters and are cut by whole characters (before, a NUL made the save fail).
+  - Polish (PR #18) and the override audit (PR #19), reviewed after merge: no high-confidence findings. They add no new inputs, server actions or dependencies, the illustrations are static SVG, and the "Change my answers" link is built from a validated journey id and step id.
 - **Follow-up checks:**
   - ReDoS: the regexes that read user text were tested on 18 adversarial 5,000-character inputs; the worst case was 4.1 ms.
   - Secrets: searched across all commits on `main` and `v2`; none found.
@@ -63,6 +65,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 2. Create `.env.local` with `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 3. Add Clerk as a third-party auth provider in Supabase, then apply `supabase/migrations/*.sql`.
 4. Run `npm run dev` (http://localhost:3000) and `npm test`.
+   - **`globals.css` edits:** in `next dev` they aren't hot-reloaded (it goes through the `@tailwindcss/turbopack` loader), so restart the dev server after changing it. Motion lives in `src/app/motion.css`, which does hot-reload. Production builds aren't affected.
 
 ## Known limitations
 - **No live inventory.** This is deliberate: no scraping and no stale data. Find it links open each site's own search, so the app can't tell whether a car is in stock; "Can't find it?" offers ways forward instead.
@@ -77,6 +80,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 
 ## What's next
 - **Other chains:** a job offer, renting vs buying, paying down debt vs investing, grad school.
-- **Visuals and motion.**
-- **Better handling of out-of-stock recommendations,** such as a licensed inventory feed to check which cars are actually in stock near you.
+- **Filter by brand,** with a note when another brand scores higher on your priorities.
+- **Ask for a comfortable monthly payment and down payment** instead of using averages.
+- **A licensed inventory feed,** for better handling of out-of-stock recommendations: checking which cars are actually in stock near you.
 - **More non-linear paths** from the plan, for example revisiting a single question without reopening its step.
