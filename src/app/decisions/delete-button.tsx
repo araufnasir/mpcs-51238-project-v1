@@ -1,12 +1,12 @@
 "use client";
 
-import { deleteDecision } from "./actions";
+import { deleteJourney } from "@/app/d/actions";
 import { btn } from "@/lib/ui";
 
 export function DeleteButton({ id, title }: { id: string; title: string }) {
   return (
     <form
-      action={deleteDecision}
+      action={deleteJourney}
       onSubmit={(e) => {
         if (!confirm(`Delete "${title}"? This can't be undone.`)) e.preventDefault();
       }}
