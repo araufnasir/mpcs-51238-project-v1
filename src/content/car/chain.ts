@@ -2,11 +2,11 @@
 
 import type { Chain, StepSpec } from "../../lib/engine/types.ts";
 import type { StepId, StepResearch } from "../types.ts";
-import { research as whenResearch } from "./research/when.ts";
 import { research as whichResearch } from "./research/which.ts";
 import { whether } from "./steps/whether.ts";
 import { pay } from "./steps/pay.ts";
 import { buy } from "./steps/buy.ts";
+import { when } from "./steps/when.ts";
 
 function placeholder(research: StepResearch, n: number, short: string, title: string, goal: string): StepSpec {
   const id: StepId = research.step;
@@ -36,7 +36,7 @@ export const carChain: Chain = {
   name: "Getting a car",
   steps: [
     whether,
-    placeholder(whenResearch, 2, "When", "When should you get it?", "Decide whether to get it now, soon, or wait."),
+    when,
     placeholder(whichResearch, 3, "Which", "Which car fits you?", "Pick a model by 5-year cost, not sticker price."),
     pay,
     buy,
