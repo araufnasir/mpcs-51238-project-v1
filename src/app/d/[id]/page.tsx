@@ -60,7 +60,7 @@ export default async function Roadmap({ params, searchParams }: PageProps<"/d/[i
       ) : null}
 
       {finished && !comingNext ? (
-        <section className="ww-fade mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
+        <section className="ww-card mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
           <ul className="space-y-2">
             {plan.map((r) => (
               <li key={r.step.id} className="flex justify-between gap-4">

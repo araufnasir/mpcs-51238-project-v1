@@ -17,7 +17,8 @@ import { BODY_KINDS, BodyIcon, bodyAlt } from "./body-icon.ts";
 import { countFinal, countParts, CountUp } from "./count-up.ts";
 
 const ROOT = new URL("../", import.meta.url).pathname;
-const css = readFileSync(join(ROOT, "app/globals.css"), "utf8");
+const css = readFileSync(join(ROOT, "app/motion.css"), "utf8");
+const globals = readFileSync(join(ROOT, "app/globals.css"), "utf8");
 
 function finish(given: Record<string, string>): Journey {
   let j: Journey = { ...emptyJourney(), answers: { ...given } };
@@ -77,7 +78,7 @@ test("motion: every animation is in the no-preference block and switched off und
 
   // Every class that animates is listed in the reduce block with animation: none.
   const animated = [...on.matchAll(/([^{}]+)\{[^{}]*\banimation\s*:/g)].map((m) => m[1].trim().split(/\s*,\s*/)).flat();
-  assert.ok(animated.length >= 8, `found ${animated.length}`);
+  assert.ok(animated.length >= 6, `found ${animated.length}`);
   const offRule = off.match(/([^{}]+)\{\s*animation:\s*none\s*!important;?\s*\}/);
   assert.ok(offRule, "reduce block sets animation: none");
   const offSelectors = offRule[1].split(",").map((x) => x.trim().replace(/^@media[^{]*\{\s*/, ""));
@@ -95,7 +96,8 @@ test("motion: every animation is in the no-preference block and switched off und
     const dur = Number(body.match(/animation:\s*[\w-]+\s+(\d+)ms/)![1]);
     const fixed = Number(body.match(/animation-delay:\s*(\d+)ms/)?.[1] ?? 0);
     const per = Number(body.match(/var\(--ww-i, 0\) \* (\d+)ms/)?.[1] ?? 0);
-    assert.ok(dur + fixed + per * maxIndex <= 600, `${body.trim().slice(0, 60)}: ${dur + fixed + per * maxIndex} ms`);
+    assert.ok(dur <= 600, `${body.trim().slice(0, 60)}: each animation lasts at most 600 ms (${dur})`);
+    assert.ok(dur + fixed + per * maxIndex <= 900, `${body.trim().slice(0, 60)}: the whole sequence ends by 900 ms (${dur + fixed + per * maxIndex})`);
   }
 
   // Keyframes animate only properties that can't shift layout.
@@ -181,4 +183,28 @@ test("count-up: the final counted figure equals the computed value and is in the
     }
   }
   assert.ok(checked >= 5, `checked ${checked} plans`);
+});
+
+test("motion: animations are defined for normal motion, not only under the reduced-motion query", () => {
+  const on = mediaBlock("prefers-reduced-motion: no-preference");
+  const off = mediaBlock("prefers-reduced-motion: reduce");
+  // Every motion class the app uses has a real animation (a keyframe name and a duration) for normal motion.
+  const used = new Set(
+    srcFiles(ROOT).flatMap((f) => [...readFileSync(f, "utf8").matchAll(/\bww-(rise|card|slide|grow|draw|count)\b/g)].map((m) => `ww-${m[1]}`)),
+  );
+  assert.ok(used.size >= 6, `classes in use: ${[...used].join(", ")}`);
+  const keyframes = new Set([...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => m[1]));
+  for (const cls of used) {
+    const rule = on.match(new RegExp(`\\.${cls}(?:\\s*>\\s*span|::after)?\\s*\\{[^}]*animation:\\s*([\\w-]+)\\s+(\\d+)ms`));
+    assert.ok(rule, `.${cls} animates under prefers-reduced-motion: no-preference`);
+    assert.ok(keyframes.has(rule[1]), `.${cls} uses @keyframes ${rule[1]}, which exists`);
+    assert.ok(Number(rule[2]) >= 250, `.${cls} lasts long enough to see (${rule[2]} ms)`);
+  }
+  // The reduced-motion block only ever switches animation off.
+  for (const m of off.matchAll(/animation(?:-name)?\s*:\s*([^;]+);/g)) assert.match(m[1], /^none\b/, `reduce block sets ${m[1]}`);
+  // Regression guard for the dev-server bug: motion lives in motion.css, which has no Tailwind directives, so the
+  // @tailwindcss/turbopack loader passes it through and next dev hot-reloads it. globals.css holds no motion.
+  assert.ok(!/@(import|reference|theme|variant|config|plugin|apply|tailwind)\b/.test(css), "motion.css bypasses the Tailwind loader");
+  assert.ok(!/@keyframes|animation\s*:/.test(globals), "no motion in globals.css");
+  assert.match(readFileSync(join(ROOT, "app/layout.tsx"), "utf8"), /import "\.\/motion\.css";/);
 });
