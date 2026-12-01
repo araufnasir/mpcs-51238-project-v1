@@ -65,6 +65,8 @@ export type Ctx = {
 export type Cell = {
   rating: number; // 1-5, may have one decimal when computed from an amount
   why: string; // plain sentence shown in arguments and "show my work"
+  /** Just the value, for one-line comparisons, e.g. "about $37,507 in price and fuel". */
+  value?: string;
   factIds: string[];
 };
 
@@ -79,7 +81,8 @@ export type NumberLine = {
 
 export type StepModel = {
   options: { id: string; name: string }[];
-  criteria: { id: string; name: string; weight: number }[];
+  /** `better`: how a gain on this criterion reads in a comparison, e.g. "Lower 5-year cost". */
+  criteria: { id: string; name: string; weight: number; better?: string }[];
   cells: Record<string, Record<string, Cell>>; // optionId -> criterionId -> cell
   numbers: NumberLine[];
   /** Plain note shown with the verdict, e.g. why the shortlist changed (budget fallbacks). */

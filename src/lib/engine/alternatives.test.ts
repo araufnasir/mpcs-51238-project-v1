@@ -83,6 +83,39 @@ test("Try the next best: swapping to a runner-up keeps every answer, recomputes 
   assert.deepEqual(back.replaced?.which, [next[0].optionId]);
 });
 
+test("next-best lines say the difference once: a lead and a value, no repeated phrases", () => {
+  const lines = new Set<string>();
+  for (const budget of ["5to10", "10to20", "20to30", "over30"]) {
+    for (const body of ["sedan", "suv", "any", "truck"]) {
+      for (const priorities of ["cost+reliability", "safety+space", "efficiency+fun"]) {
+        let plan: Journey;
+        try {
+          plan = finish({ ...USED_SUV, budget, body, needs: "none", priorities });
+        } catch {
+          continue; // no result for this combination: covered by the no-match tests
+        }
+        for (const n of nextBest(carChain, plan)) lines.add(n.line);
+      }
+    }
+  }
+  assert.ok(lines.size >= 10, `checked ${lines.size} lines`);
+  const LEAD = /^(Lower price|Lower 5-year cost|Better fuel efficiency|More reliable|Safer|More space|More payload|Higher towing capacity|Behind on [a-z0-9 -]+): [^:]+\.( Behind on [a-z0-9 -]+\.)?$/;
+  for (const line of lines) {
+    assert.match(line, LEAD);
+    assert.ok(!/\bhere\b/i.test(line), `no shortlist-relative wording: ${line}`);
+    assert.ok(!line.includes("Better on total cost over 5 years"), line);
+    const words = line.toLowerCase().replace(/[^a-z0-9$, ]/g, " ").split(/\s+/).filter(Boolean);
+    const seen = new Set<string>();
+    for (let i = 0; i + 3 <= words.length; i++) {
+      const tri = words.slice(i, i + 3).join(" ");
+      assert.ok(!seen.has(tri), `"${tri}" repeated in: ${line}`);
+      seen.add(tri);
+    }
+    const [lead] = line.split(":");
+    assert.ok(!line.slice(lead.length + 1).toLowerCase().includes(lead.toLowerCase()), `lead repeated: ${line}`);
+  }
+});
+
 test("a swapped-in car that isn't a runner-up (over budget, fails a hard filter, unknown) is rejected", () => {
   const plan = finish(USED_SUV);
   const ctx = makeCtx(carChain, plan);

@@ -552,21 +552,27 @@ export function widen(step: StepSpec, ctx: Ctx, max = 3): Fix[] {
   return fixes.sort((a, b) => budgetLast(a) - budgetLast(b) || pos(b) - pos(a)).slice(0, max);
 }
 
-/** One line on how `altId` differs from `baseId` in a step's scored comparison, led by its biggest weighted gain. */
+/**
+ * One line on how `altId` differs from `baseId` in a step's scored comparison, said once: the criterion's
+ * comparative lead and the value ("Lower 5-year cost: about $37,507 in price and fuel. Behind on fuel
+ * efficiency."), never a lead followed by a sentence that repeats it.
+ */
 export function difference(model: StepModel, baseId: string, altId: string): string {
   const A = model.cells[altId];
   const B = model.cells[baseId];
   if (!A) return "";
   const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  const valueOf = (cid: string) => A[cid].value ?? firstSentence(A[cid].why).replace(/\.$/, "");
   if (!B) {
     const best = [...model.criteria].sort((x, y) => y.weight * A[y.id].rating - x.weight * A[x.id].rating)[0];
-    return best ? `${best.name}: ${firstSentence(A[best.id].why)}` : "";
+    return best ? `${best.name}: ${valueOf(best.id)}.` : "";
   }
   const diffs = model.criteria.map((c) => ({ c, d: c.weight * (A[c.id].rating - B[c.id].rating) }));
   const gain = diffs.filter((x) => x.d > 0).sort((x, y) => y.d - x.d)[0];
   const loss = diffs.filter((x) => x.d < 0).sort((x, y) => x.d - y.d)[0];
   if (gain) {
-    return `Better on ${lower(gain.c.name)}: ${firstSentence(A[gain.c.id].why)}${loss ? ` Behind on ${lower(loss.c.name)}.` : ""}`;
+    const lead = gain.c.better ?? `Better on ${lower(gain.c.name)}`;
+    return `${lead}: ${valueOf(gain.c.id)}.${loss ? ` Behind on ${lower(loss.c.name)}.` : ""}`;
   }
-  return loss ? `Behind on ${lower(loss.c.name)}: ${firstSentence(A[loss.c.id].why)}` : "Scores the same on everything we score.";
+  return loss ? `Behind on ${lower(loss.c.name)}: ${valueOf(loss.c.id)}.` : "Scores the same on everything we score.";
 }

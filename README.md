@@ -5,7 +5,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 **Live:** https://mpcs-51238-project-v1.vercel.app · Proposal: [PROPOSAL.md](PROPOSAL.md) · Plan: [docs/V2-PLAN.md](docs/V2-PLAN.md) · Changes since v1: [docs/WHAT-CHANGED.md](docs/WHAT-CHANGED.md)
 
 ## How a journey works
-1. **Home:** say what you're deciding. A car-related line starts the car chain; anything else gets "not supported yet".
+1. **Home:** "Deciding on a car?" One Start button (with an optional one-line box), car example chips, the five steps, and other decisions listed as "Not built yet". Any other topic gets "Which Way covers cars right now. Other decisions are next."
 2. **Five steps** on a roadmap, each marked done, up now, or not needed:
    - **Whether:** get a car, or go without one.
    - **When:** now, within about 3 months, or wait.
@@ -20,8 +20,12 @@ A council-style advisor for big decisions. It covers one decision end to end: **
    - **"I'd rather choose something else":** your choice is recorded and carried forward
    - when nothing fits, the answers in the way and a one-tap fix
 5. **Show my work:** a read-only page with the computed numbers and every source.
-6. **Saved journeys:** listed under My decisions. You can come back to any step.
+6. **Saved journeys:** listed under My decisions. From the plan, any done step can be reopened with your answers shown. Later answers aren't cleared, and an answer says "This changes your later steps" only when it would.
 7. **Your plan:** when all five steps are done, you get one summary page. It shows each choice, a next action, and a **Cost** block: price, loan, a repair reserve for used cars, and 5 years of fuel, insurance and upkeep. **Find it** links search Cars.com, CarGurus, Autotrader, Facebook Marketplace or the maker's site for the chosen car. You can also save the link of a listing you found.
+   - **Can't find it?** (plan page and Step 5):
+     - **Try the next best:** up to two runner-up cars, each with a one-line difference. Switching recomputes Steps 4 and 5, and the old pick shows as "was: ...".
+     - **Widen the search:** the smallest relaxations of your own answers that add cars.
+     - **Save for later:** the plan is saved as it is and shown in My decisions.
 8. **Listing check** (private sales, optional): paste a listing's text. Plain code pulls out the price, year, mileage and model and flags red-flag wording (salvage, lien, wire, gift cards…). It then compares the price with the sourced average and lists questions for the seller.
 
 ## Data approach
@@ -42,7 +46,10 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 
 **Reviews and fixes**
 - **v1 prototype pollution (fixed in `eb950a0`):** a row written directly through the REST API with `"__proto__"` keys could pollute `Object.prototype`. Stored data is now read through own properties only, and v2's `sanitizeJourney` keeps that rule.
-- **`/security-review` of the v2 branch:** no high-confidence findings.
+- **`/security-review`:**
+  - `v2` (PR #14): no high-confidence findings.
+  - `v2-alternatives` (PR #16, "Can't find it?" and reopening steps): no high-confidence findings.
+  - The landing-page branch (PR #15) wasn't reviewed separately.
 - **Follow-up checks:**
   - ReDoS: the regexes that read user text were tested on 18 adversarial 5,000-character inputs; the worst case was 4.1 ms.
   - Secrets: searched across all commits on `main` and `v2`; none found.
@@ -58,7 +65,7 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 4. Run `npm run dev` (http://localhost:3000) and `npm test`.
 
 ## Known limitations
-- **No live listings.** This is deliberate: no scraping and no stale data. Find it links open each site's own search.
+- **No live inventory.** This is deliberate: no scraping and no stale data. Find it links open each site's own search, so the app can't tell whether a car is in stock; "Can't find it?" offers ways forward instead.
 - **No price by mileage.** Used prices are averages by model and year.
 - **Nothing under $5,000 is covered.** The older used cars we track average $6,500 to $9,700.
 - **Illinois title and registration fees are unverified.** The app quotes none and points to ilsos.gov.
@@ -71,4 +78,5 @@ A council-style advisor for big decisions. It covers one decision end to end: **
 ## What's next
 - **Other chains:** a job offer, renting vs buying, paying down debt vs investing, grad school.
 - **Visuals and motion.**
-- **Live inventory and more non-linear paths:** "Can't find it?" now offers the next-best cars, a wider search or waiting, and any step can be reopened from the plan. With a licensed inventory feed, it could check which cars are actually in stock near you, and more paths could start from the plan (for example, revisiting a single question without reopening its step).
+- **Better handling of out-of-stock recommendations,** such as a licensed inventory feed to check which cars are actually in stock near you.
+- **More non-linear paths** from the plan, for example revisiting a single question without reopening its step.

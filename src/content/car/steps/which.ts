@@ -335,7 +335,13 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
 
   // Weight: your two priorities 5 each, every other scored criterion 2, sticker price 1 (budget is a hard filter).
   const weightOf = (id: string) => (top.includes(id) ? 5 : 2);
-  type Crit = { id: string; name: string; weight: number; cells: Record<string, { rating: number; why: string; factIds: string[] }> };
+  type Crit = {
+    id: string;
+    name: string;
+    weight: number;
+    better: string;
+    cells: Record<string, { rating: number; why: string; value: string; factIds: string[] }>;
+  };
   const crits: Crit[] = [];
   const lowest = (vals: Record<string, number>) => Math.min(...Object.values(vals));
 
@@ -345,8 +351,10 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     id: "price",
     name: "Price today",
     weight: 1,
+    better: "Lower price",
     cells: by((r) => ({
       rating: pR[r.v.id],
+      value: usd(r.price.value),
       why: r.price.value === lowest(prices) ? `Lowest price here: ${usd(r.price.value)} (${r.price.note}).` : `${usd(r.price.value)} (${r.price.note}).`,
       factIds: r.price.factIds,
     })),
@@ -358,8 +366,10 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     id: "cost",
     name: `Total cost over ${YEARS} years`,
     weight: weightOf("cost"),
+    better: `Lower ${YEARS}-year cost`,
     cells: by((r) => ({
       rating: tR[r.v.id],
+      value: `about ${usd(totals[r.v.id])} ${allUpkeep ? "with fuel, insurance and upkeep" : "in price and fuel"}`,
       why: `${totals[r.v.id] === lowest(totals) ? "Cheapest here over 5 years" : "Over 5 years"}: about ${usd(totals[r.v.id])}${allUpkeep ? " with fuel, insurance and upkeep" : " in price and fuel"}.`,
       factIds: [...r.price.factIds, ...r.fuel.factIds, ...(allUpkeep ? r.up!.factIds : [])],
     })),
@@ -372,11 +382,13 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     id: "efficiency",
     name: "Fuel efficiency",
     weight: weightOf("efficiency"),
+    better: "Better fuel efficiency",
     cells: by((r) => {
       const ev = r.v.model.fuel === "ev";
       const eff = maybeFact(fid(r.v, ev ? "mpge" : "mpg"))!;
       return {
         rating: fR[r.v.id],
+        value: `${eff} ${ev ? "MPGe" : "mpg"}, about ${usd(r.fuel.value)} a year in ${ev ? "charging" : "gas"}`,
         why: `${eff} ${ev ? "MPGe" : "mpg"} (EPA): about ${usd(r.fuel.value)} a year in ${ev ? "charging" : "gas"} at ${miles.toLocaleString("en-US")} miles.`,
         factIds: r.fuel.factIds,
       };
@@ -389,6 +401,8 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     factOf: (v: Version) => string | undefined,
     rate: (val: number, all: Record<string, number>) => number,
     why: (val: number, r: Row) => string,
+    better: string,
+    value: (val: number, r: Row) => string,
     weight = weightOf(id),
   ): boolean => {
     if (!rows.length) return false;
@@ -405,7 +419,13 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
       id,
       name,
       weight,
-      cells: by((r) => ({ rating: rate(vals[r.v.id], vals), why: why(vals[r.v.id], r), factIds: [factOf(r.v)!] })),
+      better,
+      cells: by((r) => ({
+        rating: rate(vals[r.v.id], vals),
+        why: why(vals[r.v.id], r),
+        value: value(vals[r.v.id], r),
+        factIds: [factOf(r.v)!],
+      })),
     });
     return true;
   };
@@ -416,6 +436,8 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     (v) => fid(v, "reliability"),
     (val) => Math.max(1, Math.min(5, val)),
     (val) => `RepairPal rates its reliability ${val} out of 5.`,
+    "More reliable",
+    (val) => `RepairPal ${val} out of 5`,
   );
   // Safety: IIHS awards for current cars, NHTSA stars for older ones; never mixed in one comparison.
   const iihs = scoreIf(
@@ -424,6 +446,8 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     (v) => (v.tier === "budget" ? undefined : fid(v, "iihs")),
     (val) => IIHS_RATING[val] ?? 2,
     (val) => (val > 0 ? `It's ${IIHS_NAME[val]} for 2026.` : "It has no 2026 IIHS award."),
+    "Safer",
+    (val) => (val > 0 ? `${IIHS_NAME[val].replace(/^an /, "")} for 2026` : "no 2026 IIHS award"),
   );
   const nhtsa =
     !iihs &&
@@ -433,6 +457,8 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
       (v) => (v.tier === "budget" ? fid(v, "nhtsa") : undefined),
       (val) => Math.max(1, Math.min(5, val)),
       (val) => `NHTSA gives it ${val} out of 5 stars overall.`,
+      "Safer",
+      (val) => `NHTSA ${val} out of 5 stars`,
     );
   if (!iihs && !nhtsa && top.includes("safety") && rows.length) {
     notes.push("Safety isn't scored: these cars are rated by different programs (IIHS for current cars, NHTSA for older ones), or some have no rating.");
@@ -448,6 +474,11 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
       allTrucks
         ? `Carries up to ${val.toLocaleString("en-US")} lbs of payload.`
         : `${val} cubic feet of cargo space, ${maybeFact(fid(r.v, "seats")) ?? "?"} seats.`,
+    allTrucks ? "More payload" : "More space",
+    (val, r) =>
+      allTrucks
+        ? `up to ${val.toLocaleString("en-US")} lbs`
+        : `${val} cubic feet of cargo, ${maybeFact(fid(r.v, "seats")) ?? "?"} seats`,
   );
   if (n.has("tow")) {
     scoreIf(
@@ -456,6 +487,8 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
       (v) => fid(v, "tow"),
       (val, all) => spreadRatings(all, false)[Object.keys(all).find((k) => all[k] === val)!],
       (val) => `Tows up to ${val.toLocaleString("en-US")} lbs.`,
+      "Higher towing capacity",
+      (val) => `up to ${val.toLocaleString("en-US")} lbs`,
       5,
     );
   }
@@ -471,7 +504,7 @@ function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
     notice: notes.join(" ") || undefined,
     empty: list.empty,
     options: rows.map((r) => ({ id: r.v.id, name: r.v.name })),
-    criteria: crits.map((c) => ({ id: c.id, name: c.name, weight: c.weight })),
+    criteria: crits.map((c) => ({ id: c.id, name: c.name, weight: c.weight, better: c.better })),
     cells: Object.fromEntries(ids.map((id) => [id, Object.fromEntries(crits.map((c) => [c.id, c.cells[id]]))])),
     numbers: [
       ...rows.map((r) => ({
