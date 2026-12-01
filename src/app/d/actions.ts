@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { carChain } from "@/content/car/chain";
+import { DEFAULT_LINE, routeLine } from "@/content/landing";
 import { canOpen, emptyJourney, getStep, makeCtx, stepQuestions, visibleAnswers } from "@/lib/engine/engine";
 import { sanitizeJourney } from "@/lib/engine/journey";
 import type { Journey } from "@/lib/engine/types";
@@ -16,22 +17,19 @@ import { getSupabase } from "@/lib/supabase";
 
 // Every write runs as the signed-in Clerk user; RLS limits it to that user's rows.
 
-const MAX_LINE = 200;
-
-/** Home box: route the one-liner to the car chain, or say it isn't supported yet. */
+/** Home box and example chips: an empty line or a car line starts the car journey; anything else isn't supported yet. */
 export async function startFromLine(formData: FormData) {
-  const line = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
-  if (!line) redirect("/");
-  if (!carChain.matches(line)) redirect(`/?unsupported=1&q=${encodeURIComponent(line)}`);
+  const route = routeLine(formData.get("line"));
+  if (!route.ok) redirect(`/?unsupported=1&q=${encodeURIComponent(route.q)}`);
   const { userId } = await auth();
-  if (!userId) redirect(`/start?q=${encodeURIComponent(line)}`);
-  await createJourney(line);
+  if (!userId) redirect(`/start?q=${encodeURIComponent(route.title)}`);
+  await createJourney(route.title);
 }
 
 /** "Start the car decision" buttons (and /start after sign-in). */
 export async function startCar(formData: FormData) {
-  const raw = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
-  const line = raw && carChain.matches(raw) ? raw : "Should I get a car?";
+  const route = routeLine(formData.get("line"));
+  const line = route.ok ? route.title : DEFAULT_LINE;
   const { userId } = await auth();
   if (!userId) redirect(`/start?q=${encodeURIComponent(line)}`);
   await createJourney(line);
