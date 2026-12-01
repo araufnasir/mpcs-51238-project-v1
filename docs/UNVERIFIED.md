@@ -61,7 +61,19 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
 - **Edmunds figures** (84-month share, down payment, APR)
   - Source: a financialcontent.com copy of the Edmunds press release; the GlobeNewswire original returned 403.
 
+- **Lease payment** (`experian-lease-payment`, $617 a month)
+  - This is the national average lease payment, not a quote for your car, so it overstates leasing a cheaper car and understates a pricier one.
+- **Down payment**
+  - "About $5,500" is Edmunds' average new-car down payment (an assumption), offered as one answer.
+
 ### Step 5: Buy
+
+- **Certified pre-owned** (`cpo-what-it-is`, `cpo-premium`)
+  - Source: Cars.com, a marketplace, not an automaker or the FTC; automaker CPO pages returned 403.
+  - The $1,206 premium is derived: Cars.com's two averages ($30,650 CPO vs $29,444 uncertified, Oct 2024), subtraction ours.
+  - No automaker CPO warranty terms could be fetched, so the app makes no specific warranty claim.
+- **`private-vs-dealer-price`**
+  - Source: CarGurus (Mar 2025), a qualitative claim with no number.
 
 - **`nhtsa-vehicles-recalled-2024`** (29.3 million vehicles)
   - Source: vehicle-safety.org citing NHTSA; NHTSA's own pages returned 403.

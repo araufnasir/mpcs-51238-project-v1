@@ -26,6 +26,28 @@ const APR_NEW: Record<string, string> = {
   unsure: "experian-apr-new-overall",
 };
 
+/**
+ * Value lost while you own it, from KBB's curve (percent of original value lost after N years, years 1-5).
+ * A used car (about 3 years old) starts partway down the curve. The curve stops at year 5, so longer
+ * spans use the year-5 point and are labelled "at least".
+ */
+function depreciationLoss(price: number, used: boolean, years: number) {
+  const ageAtPurchase = used ? 3 : 0;
+  const end = ageAtPurchase + years;
+  const lostBy = (y: number) => (y <= 0 ? 0 : fact(`dep-pct-year-${Math.min(y, 5)}`));
+  const atLeast = end > 5;
+  const remainingAtStart = 100 - lostBy(ageAtPurchase);
+  const remainingAtEnd = 100 - lostBy(end);
+  const share = (remainingAtStart - remainingAtEnd) / remainingAtStart; // of the price you pay
+  const ids = [...new Set([ageAtPurchase, end].filter((y) => y > 0).map((y) => `dep-pct-year-${Math.min(y, 5)}`))];
+  return { value: price * share, pct: Math.round(share * 100), atLeast, factIds: ids };
+}
+
+const DOWN: Record<string, (price: number) => number> = {
+  none: () => 0,
+  average: (price) => Math.min(fact("edmunds-down-payment-new"), price),
+  fifth: (price) => price * 0.2,
+};
 
 function numbers(ctx: Ctx) {
   const price = carPrice(ctx, chosenModelPrice);
@@ -34,17 +56,23 @@ function numbers(ctx: Ctx) {
   const used = choseUsed(ctx);
   const aprId = (used ? APR_USED : APR_NEW)[ctx.answer("credit")];
   const apr = fact(aprId);
-  const down = Math.min(fact("edmunds-down-payment-new"), price.value);
+  const downAnswer = ctx.answer("down");
+  const down = DOWN[downAnswer](price.value);
   const principal = price.value - down;
   const payment = loanPayment(principal, apr, LOAN_MONTHS);
   const interest = interestPaid(principal, apr, LOAN_MONTHS, months);
-  const depreciation = fact("aaa-depreciation-per-year") * years;
+  const dep = depreciationLoss(price.value, used, years);
+  const depreciation = dep.value;
   const overMiles = Math.max(0, milesFor(ctx) - fact("fed-lease-mileage-low"));
   const leasePayment = fact("experian-lease-payment");
   const leaseTotal = (leasePayment * 12 + overMiles * fact("fed-lease-overage-high")) * years;
   return {
     price,
     years,
+    used,
+    dep,
+    downAnswer,
+    rateText: ctx.answer("credit") === "unsure" ? `the ${apr}% average` : `${apr}% for your credit`,
     apr,
     aprId,
     down,
@@ -80,15 +108,17 @@ function model(ctx: Ctx): StepModel {
   const short = n.years <= 3;
   const yearsText = `${n.years} years`;
 
-  const depFacts = ["aaa-depreciation-per-year"];
-  const loanFacts = [n.aprId, "edmunds-down-payment-new", ...depFacts, ...n.price.factIds];
+  const depFacts = n.dep.factIds;
+  const downFacts = n.downAnswer === "average" ? ["edmunds-down-payment-new"] : [];
+  const loanFacts = [n.aprId, ...downFacts, ...depFacts, ...n.price.factIds];
+  const lostText = `${n.dep.atLeast ? "at least " : ""}${usd(n.depreciation)}`;
   const leaseFacts = ["experian-lease-payment", ...(n.overMiles > 0 ? ["fed-lease-mileage-low", "fed-lease-overage-high"] : [])];
 
   const cells = {
     cash: {
       cost: {
         rating: cost.cash ?? 1,
-        why: `Over ${yearsText} the car loses about ${usd(n.depreciation)} in value (AAA's average) and you pay no interest.`,
+        why: `You pay no interest. The car loses ${lostText} of its value over ${yearsText}, by KBB's curve.`,
         factIds: depFacts,
       },
       cushion: {
@@ -105,13 +135,18 @@ function model(ctx: Ctx): StepModel {
     loan: {
       cost: {
         rating: cost.loan ?? 1,
-        why: `At ${n.apr}% for your credit, a ${LOAN_MONTHS}-month loan costs about ${usd(n.payment)} a month and ${usd(n.interest)} in interest over ${yearsText}.`,
+        why: `At ${n.rateText}, a ${LOAN_MONTHS}-month loan costs about ${usd(n.payment)} a month and ${usd(n.interest)} in interest over ${yearsText}.`,
         factIds: loanFacts,
       },
       cushion: {
-        rating: 4,
-        why: `You only put down about ${usd(n.down)} (the average down payment), so most of your savings stay put.`,
-        factIds: ["edmunds-down-payment-new"],
+        rating: n.downAnswer === "none" ? 5 : n.downAnswer === "average" ? 4 : 3,
+        why:
+          n.downAnswer === "none"
+            ? "You put nothing down, so your savings stay put."
+            : n.downAnswer === "average"
+              ? `Assuming the average down payment of about ${usd(n.down)}, most of your savings stay put.`
+              : `Putting 20% down (${usd(n.down)}) uses some savings but shrinks the loan.`,
+        factIds: downFacts,
       },
       flex: {
         rating: 3,
@@ -172,8 +207,8 @@ function model(ctx: Ctx): StepModel {
         label: "Loan payment, per month",
         value: Math.round(n.payment),
         unit: "usd/month",
-        formula: `${usd(n.price.value)} − ${usd(n.down)} down, at ${n.apr}% APR over ${LOAN_MONTHS} months`,
-        factIds: [n.aprId, "edmunds-down-payment-new"],
+        formula: `${usd(n.price.value)} − ${usd(n.down)} down (${n.downAnswer === "average" ? "average down payment, an assumption" : n.downAnswer === "none" ? "nothing down" : "20% down"}), at ${n.apr}% APR (${n.used ? "used" : "new"}-car average for ${n.rateText.includes("average") ? "all borrowers" : "your credit tier"}) over ${LOAN_MONTHS} months`,
+        factIds: [n.aprId, ...downFacts],
       },
       {
         id: "loan-interest",
@@ -185,10 +220,10 @@ function model(ctx: Ctx): StepModel {
       },
       {
         id: "depreciation",
-        label: `Value lost in ${yearsText} (cash or loan)`,
+        label: `Value lost in ${yearsText} (cash or loan)${n.dep.atLeast ? ", at least" : ""}`,
         value: Math.round(n.depreciation),
         unit: "usd",
-        formula: `AAA's average yearly depreciation × ${n.years}`,
+        formula: `${usd(n.price.value)} × ${n.dep.pct}%: KBB's depreciation curve for ${n.used ? "a 3-year-old car kept" : "a new car kept"} ${n.years} years${n.dep.atLeast ? ". The curve stops at 5 years, so this is a floor" : ""}`,
         factIds: depFacts,
       },
       {
@@ -234,6 +269,16 @@ export const pay: StepSpec = {
         { id: "unsure", label: "Not sure", ifText: "you used the average new-car loan rate" },
       ],
       defaultAnswer: "unsure",
+    },
+    {
+      id: "down",
+      prompt: "If you took a loan, how much would you put down?",
+      answers: [
+        { id: "none", label: "Nothing", ifText: "you put nothing down" },
+        { id: "average", label: "About $5,500 (typical)", ifText: "you put down about $5,500" },
+        { id: "fifth", label: "About 20% of the price", ifText: "you put down 20%" },
+      ],
+      defaultAnswer: "average",
     },
   ],
   uses: ["keep-years", "miles"],

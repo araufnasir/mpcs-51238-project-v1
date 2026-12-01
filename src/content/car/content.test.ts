@@ -177,3 +177,20 @@ test("step 5 uses step 3's new-or-used answer instead of asking again", () => {
     assert.equal(note.fromStep, "which");
   }
 });
+
+test("step 4 copy is accurate: 'average' rate when credit is unknown, depreciation scales with price", () => {
+  const pay = carChain.steps.find((s) => s.id === "pay")!;
+  const j = (credit: string, which: string) => ({
+    ...emptyJourney(),
+    answers: { "keep-years": "short", credit, savings: "no", down: "average" },
+    choices: { whether: "buy" as const, which },
+  });
+  const unsure = pay.model(makeCtx(carChain, j("unsure", "elantra")));
+  assert.match(unsure.cells.loan.cost.why, /the 6\.35% average/);
+  assert.doesNotMatch(unsure.cells.loan.cost.why, /for your credit/);
+  assert.match(pay.model(makeCtx(carChain, j("good", "elantra"))).cells.loan.cost.why, /for your credit/);
+  // KBB: a new car loses 39% in 3 years, so a $23,870 Elantra loses about $9,309, not 3 x AAA's $4,422.
+  const dep = unsure.numbers.find((n) => n.id === "depreciation")!;
+  assert.equal(dep.value, Math.round(23870 * 0.39));
+  assert.match(unsure.cells.loan.cushion.why, /Assuming the average down payment/);
+});
