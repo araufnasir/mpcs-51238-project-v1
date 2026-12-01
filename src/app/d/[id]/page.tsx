@@ -20,28 +20,48 @@ export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
   const rows = roadmap(carChain, journey);
   const ctx = makeCtx(carChain, journey);
   const current = rows.find((r) => r.status === "current");
+  const comingNext = rows.some((r) => r.status === "coming-next");
   const anyDone = rows.some((r) => r.status === "done");
   const finished = !current && anyDone;
-  const noCar = journey.choices.whether === "nocar";
+  const nameOf = (stepId: string, choice?: string) => {
+    const step = rows.find((r) => r.step.id === stepId)?.step;
+    if (!choice || !step) return undefined;
+    return step.model(ctx).options.find((o) => o.id === choice)?.name ?? step.optionName?.(choice);
+  };
+  const plan = rows.filter((r) => r.status === "done");
 
   return (
     <div className={page}>
-      <p className={eyebrow}>Your roadmap</p>
+      <p className={eyebrow}>{finished && !comingNext ? "Your plan" : "Your roadmap"}</p>
       <h1 className={`${h1} mt-3`}>&ldquo;{title}&rdquo;</h1>
-      <p className="mt-4 text-lg leading-relaxed text-muted">
-        {finished
-          ? noCar
-            ? "You've decided to go without a car. The other steps aren't needed."
-            : "You've made every decision that's ready. More steps are coming next."
-          : "Getting a car is really five decisions. We'll take them one at a time, and each answer carries into the next."}
-      </p>
+
+      {finished && !comingNext ? (
+        <section className="mt-8 rounded-3xl border border-accent bg-white p-5 sm:p-6">
+          <ul className="space-y-2">
+            {plan.map((r) => (
+              <li key={r.step.id} className="flex justify-between gap-4">
+                <span className="text-muted">{r.step.short}</span>
+                <span className="text-right font-medium">{nameOf(r.step.id, r.choice)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className={`${eyebrow} mt-6 text-accent`}>Next</p>
+          <p className="mt-1 text-lg leading-relaxed">
+            {carChain.planNext(ctx, (s) => nameOf(s, ctx.choice(s)))}
+          </p>
+        </section>
+      ) : (
+        <p className="mt-4 text-lg leading-relaxed text-muted">
+          {finished
+            ? "You've made every decision that's ready. More steps are coming next."
+            : "Getting a car is five decisions. We'll take them one at a time, and each answer carries into the next."}
+        </p>
+      )}
 
       <ol className="mt-8 space-y-3">
         {rows.map(({ step, status, choice }) => {
           const open = status === "done" || status === "current";
-          const choiceName = choice
-            ? step.model(ctx).options.find((o) => o.id === choice)?.name
-            : undefined;
+          const choiceName = nameOf(step.id, choice);
           const body = (
             <div
               className={`flex items-start gap-4 rounded-3xl border p-5 transition ${

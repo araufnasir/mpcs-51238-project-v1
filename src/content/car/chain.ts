@@ -21,5 +21,15 @@ export const carChain: Chain = {
     buy,
   ],
   priceable: VERSIONS.map((v) => v.id),
+  planNext: (ctx, name) => {
+    if (ctx.choice("whether") === "nocar") return whether.nextStep("nocar", ctx);
+    const car = name("which") ?? "car you picked";
+    const pay = ctx.choice("pay");
+    const quotes =
+      `Get written out-the-door quotes on the ${car}` +
+      (pay === "loan" ? ", with a loan pre-approval in hand" : pay === "lease" ? ", with the mileage limit and per-mile fee in writing" : "") +
+      ", then work through your checklist before you sign.";
+    return ctx.choice("when") === "wait" ? `Put a date six months out to come back. When you're ready: ${quotes[0].toLowerCase()}${quotes.slice(1)}` : quotes;
+  },
   matches: (line) => KEYWORDS.test(line),
 };

@@ -311,5 +311,6 @@ export const which: StepSpec = {
   priceInputs: (ctx) =>
     shortlist(ctx).versions.map((v) => ({ id: v.id, name: v.name, listed: listed(v).value, entered: ctx.price(v.id) })),
   against: (id) => (id.endsWith("-used") ? USED_AGAINST : AGAINST[id]),
+  optionName: (id) => VERSIONS.find((v) => v.id === id)?.name,
   research,
 };

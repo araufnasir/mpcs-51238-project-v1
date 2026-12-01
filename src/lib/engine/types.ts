@@ -86,6 +86,8 @@ export type StepSpec = {
   /** Short case against each option for the verdict (1-2 sentences). The full dissent stays in research. */
   against(optionId: string, ctx: Ctx): { text: string; factIds: string[] };
   checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
+  /** Name for any option id, even one not shown for the current answers. */
+  optionName?(id: string): string | undefined;
   /** An earlier answer this step relies on, shown as "Using your Step n answer: X (change)". */
   usingNote?(ctx: Ctx): { label: string; fromStep: StepId; questionId: string } | undefined;
   /** Options whose price the user can override with the price they see. */
@@ -98,6 +100,8 @@ export type Chain = {
   name: string;
   steps: StepSpec[];
   priceable: string[]; // model ids whose price the user may enter
+  /** The single next action once every needed step is decided. */
+  planNext(ctx: Ctx, choiceName: (step: StepId) => string | undefined): string;
   /** True if a one-line description belongs to this chain. */
   matches(line: string): boolean;
 };

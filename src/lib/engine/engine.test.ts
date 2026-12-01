@@ -74,3 +74,16 @@ test("money math", () => {
   assert.equal(loanPayment(12000, 0, 12), 1000);
   assert.deepEqual(amountsToRatings({ a: 100, b: 200, c: 1000 }), { a: 5, b: 2.5, c: 1 });
 });
+
+test("a finished journey has no current step and a single next action naming the car", () => {
+  const done = j({}, { whether: "buy", when: "now", which: "cx5-used", pay: "loan", buy: "cpo" });
+  const rows = roadmap(carChain, done);
+  assert.ok(rows.every((r) => r.status === "done"));
+  const ctx = makeCtx(carChain, done);
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  const next = carChain.planNext(ctx, (s) => (s === "which" ? which.optionName!(ctx.choice("which")!) : undefined));
+  assert.match(next, /Mazda CX-5 \(2023, used\)/);
+  assert.match(next, /pre-approval/);
+  const noCar = carChain.planNext(makeCtx(carChain, j({}, { whether: "nocar" })), () => undefined);
+  assert.match(noCar, /car-free/);
+});
