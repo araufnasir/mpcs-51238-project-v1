@@ -64,8 +64,8 @@ export function VerdictScreen({
         </span>
         <span className="ml-2 text-sm text-muted">
           {v.confidence === "clear"
-            ? `based on your answers, ahead of ${v.runnerUp.name.toLowerCase()}`
-            : `based on your answers, ${v.runnerUp.name.toLowerCase()} is nearly as good`}
+            ? `on your answers, ahead of the runner-up: ${v.runnerUp.name}`
+            : `on your answers, the runner-up is nearly as good: ${v.runnerUp.name}`}
         </span>
       </p>
 
@@ -106,9 +106,13 @@ export function VerdictScreen({
       <section className="mt-10">
         <h2 className={h2}>What would change my mind</h2>
         <p className="mt-3 leading-relaxed">
-          {v.flip
-            ? `If ${v.flip.ifText}, I'd recommend ${v.flip.name.toLowerCase()} instead.`
-            : "None of your answers on their own would change this. It would take a real change in your situation."}
+          {v.flip ? (
+            <>
+              If {v.flip.ifText}, I&apos;d recommend instead: <strong className="font-medium">{v.flip.name}</strong>.
+            </>
+          ) : (
+            "None of your answers on their own would change this. It would take a real change in your situation."
+          )}
         </p>
         {v.priceFlip ? (
           <p className="mt-3 leading-relaxed">
@@ -181,7 +185,7 @@ export function VerdictScreen({
           <input type="hidden" name="step" value={step.id} />
           <input type="hidden" name="option" value={v.leader.optionId} />
           <SubmitButton className={`${btn.primary} w-full sm:w-auto`} pendingText="Saving…">
-            {chosen === v.leader.optionId ? `Keep: ${v.leader.name.toLowerCase()}` : `Go with: ${v.leader.name.toLowerCase()}`}
+            {chosen === v.leader.optionId ? `Keep: ${v.leader.name}` : `Choose: ${v.leader.name}`}
           </SubmitButton>
         </form>
         <details className="mt-4">

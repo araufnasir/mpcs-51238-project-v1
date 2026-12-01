@@ -27,8 +27,11 @@ export async function startFromLine(formData: FormData) {
 
 /** "Start the car decision" buttons (and /start after sign-in). */
 export async function startCar(formData: FormData) {
-  const line = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
-  await createJourney(line && carChain.matches(line) ? line : "Should I get a car?");
+  const raw = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
+  const line = raw && carChain.matches(raw) ? raw : "Should I get a car?";
+  const { userId } = await auth();
+  if (!userId) redirect(`/start?q=${encodeURIComponent(line)}`);
+  await createJourney(line);
 }
 
 async function createJourney(title: string) {
@@ -80,7 +83,8 @@ export async function choose(formData: FormData) {
   const step = getStep(carChain, stepId);
   const { journey } = await loadJourney(id);
   if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
-  if (!step.allOptionIds.includes(optionId)) throw new Error("Bad request");
+  // Only options this step is actually showing for these answers (e.g. not another segment's model).
+  if (!step.model(makeCtx(carChain, journey)).options.some((o) => o.id === optionId)) throw new Error("Bad request");
   await save(id, { ...journey, choices: { ...journey.choices, [step.id]: optionId } });
   redirect(`/d/${id}`);
 }

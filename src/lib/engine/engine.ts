@@ -121,6 +121,8 @@ export function canOpen(chain: Chain, journey: Journey, stepId: string): boolean
   return row?.status === "done" || row?.status === "current";
 }
 
+const points = (n: number) => `${n} point${n === 1 ? "" : "s"}`;
+
 export type Ranked = { optionId: string; name: string; percent: number };
 
 export function rank(model: StepModel): Ranked[] {
@@ -204,8 +206,10 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
         facts: factsById(chain, dissent.factIds),
         whyItLoses:
           margin > CLOSE_CALL_POINTS
-            ? `${leader.name} still comes out ${margin} points ahead of ${runnerUp.name} on what you told us matters, mostly ${top}.`
-            : `It's close: ${leader.name} is only ${margin} points ahead of ${runnerUp.name}. The edge comes from ${top}.`,
+            ? `It still comes out ${points(margin)} ahead of the runner-up (${runnerUp.name}) on what you told us matters, mostly ${top}.`
+            : margin === 0
+              ? `It's a tie with ${runnerUp.name} on points; it edges ahead on ${top}.`
+              : `It's close: only ${points(margin)} ahead of the runner-up (${runnerUp.name}). The edge comes from ${top}.`,
       }
     : null;
 
@@ -242,9 +246,10 @@ export function findFlip(
     for (const a of q.answers) {
       if (a.id === current) continue;
       const alt = makeCtx(chain, withAnswer(journey, qid, a.id));
-      const altLeader = leaderOf(step, alt);
+      const altModel = step.model(alt);
+      const altLeader = rank(altModel)[0].optionId;
       if (altLeader !== leaderId) {
-        const name = model.options.find((o) => o.id === altLeader)?.name ?? altLeader;
+        const name = altModel.options.find((o) => o.id === altLeader)?.name ?? model.options.find((o) => o.id === altLeader)?.name ?? altLeader;
         return { questionId: qid, ifText: a.ifText, optionId: altLeader, name };
       }
     }

@@ -31,7 +31,7 @@ export function Sources({ facts }: { facts: Fact[] }) {
             title={f.claim}
             className="inline-flex items-center gap-1 rounded-full bg-stone px-2.5 py-1 text-xs text-muted hover:text-ink"
           >
-            {f.source.split(",")[0] || host(f.url)} · {asOfLabel(f.asOf)}
+            {f.source.split(/[,(]/)[0].trim() || host(f.url)} · {asOfLabel(f.asOf)}
             {f.kind === "assumption" ? <span className="text-accent">· average</span> : null}
           </a>
         </li>
