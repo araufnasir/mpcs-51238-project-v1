@@ -79,6 +79,8 @@ export type StepSpec = {
   model(ctx: Ctx): StepModel;
   optionBlurb: Record<string, string>; // one line per option, shown with the recommendation
   nextStep(optionId: string, ctx: Ctx): string;
+  /** Short case against each option for the verdict (1-2 sentences). The full dissent stays in research. */
+  against(optionId: string, ctx: Ctx): { text: string; factIds: string[] };
   checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
   /** Options whose price the user can override with the price they see. */
   priceInputs?(ctx: Ctx): { id: string; name: string; listed: number; entered?: number }[];

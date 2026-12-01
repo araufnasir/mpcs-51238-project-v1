@@ -86,8 +86,8 @@ function model(ctx: Ctx): StepModel {
         rating: savings === "yes" ? 3 : 1,
         why:
           savings === "yes"
-            ? `You said you'd still have 3 to 6 months of expenses saved after paying ${usd(n.price.value)}, the cushion experts suggest keeping.`
-            : `Paying ${usd(n.price.value)} up front would eat into the 3 to 6 months of expenses experts suggest keeping in reserve.`,
+            ? `You'd still have the 3 to 6 months of expenses experts suggest keeping saved.`
+            : `Paying ${usd(n.price.value)} up front would eat into the 3 to 6 months of expenses experts suggest keeping.`,
         factIds: ["stlouisfed-emergency-fund-low", "stlouisfed-emergency-fund-high", ...n.price.factIds],
       },
       flex: { rating: 5, why: "The car is yours outright, so you can sell it whenever you like.", factIds: [] },
@@ -96,7 +96,7 @@ function model(ctx: Ctx): StepModel {
     loan: {
       cost: {
         rating: cost.loan ?? 1,
-        why: `At ${n.apr}% for your credit, a ${LOAN_MONTHS}-month loan on ${usd(n.principal)} costs about ${usd(n.payment)} a month and ${usd(n.interest)} in interest over ${yearsText}, on top of about ${usd(n.depreciation)} in lost value.`,
+        why: `At ${n.apr}% for your credit, a ${LOAN_MONTHS}-month loan costs about ${usd(n.payment)} a month and ${usd(n.interest)} in interest over ${yearsText}.`,
         factIds: loanFacts,
       },
       cushion: {
@@ -120,7 +120,7 @@ function model(ctx: Ctx): StepModel {
         rating: cost.lease ?? 1,
         why:
           `At the average ${usd(n.leasePayment)} a month, leasing costs about ${usd(n.cost.lease)} over ${yearsText}` +
-          (n.overMiles > 0 ? `, including up to 25¢ for each mile you drive past a 12,000-mile limit.` : ".") +
+          (n.overMiles > 0 ? `, including extra-mile fees.` : ".") +
           " You own nothing at the end.",
         factIds: leaseFacts,
       },
@@ -132,8 +132,8 @@ function model(ctx: Ctx): StepModel {
       flex: {
         rating: short ? 4 : 1,
         why: short
-          ? "You only want the car for about 3 years, which is how long a lease typically runs."
-          : "You'd want the car longer than a lease runs, so you'd lease again or buy, and ending a lease early costs extra.",
+          ? "You only want the car for about 3 years, about how long a lease runs."
+          : "You'd keep a car longer than a lease runs, and ending a lease early costs extra.",
         factIds: [],
       },
       own: { rating: 1, why: "You hand the car back at the end, with nothing to sell.", factIds: [] },
@@ -241,5 +241,20 @@ export const pay: StepSpec = {
       : optionId === "lease"
         ? "Ask for the mileage limit and the per-mile fee in writing before you sign. Next: where to get it."
         : "Agree on the out-the-door price first, then pay. Next: where to buy.",
+  against: (id) =>
+    ({
+      cash: {
+        text: "Paying in full can drain the 3 to 6 months of expenses experts say to keep saved.",
+        factIds: ["stlouisfed-emergency-fund-low", "stlouisfed-emergency-fund-high"],
+      },
+      loan: {
+        text: "You pay interest, and a dealer can mark up your rate, so get a pre-approval to compare.",
+        factIds: ["cfpb-dealer-markup", "cfpb-preapproval"],
+      },
+      lease: {
+        text: "You pay about $617 a month on average and own nothing at the end.",
+        factIds: ["experian-lease-payment"],
+      },
+    })[id]!,
   research,
 };

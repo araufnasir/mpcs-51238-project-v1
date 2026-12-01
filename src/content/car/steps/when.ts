@@ -14,7 +14,7 @@ function model(ctx: Ctx): StepModel {
       rating: 5,
       why:
         car === "failing"
-          ? "Replacing an unreliable car now stops the repair bills. Fixing a check-engine light alone averaged $554 in 2025."
+          ? "Replacing an unreliable car now stops the repair bills: a check-engine fix averaged $554 in 2025."
           : car === "none"
             ? "You stop paying for the workarounds you use without a car."
             : "Nothing to lose by waiting, but nothing gained either: your car runs fine.",
@@ -24,7 +24,7 @@ function model(ctx: Ctx): StepModel {
       rating: car === "fine" ? 4 : 3,
       why:
         car === "failing"
-          ? "A few more months of an unreliable car is a risk worth taking only if it's safe. AAA suggests budgeting about $103 a month for upkeep."
+          ? "A few more months of an unreliable car is fine only if it's safe. AAA suggests budgeting $103 a month for upkeep."
           : car === "none"
             ? "A few more months of getting by without a car, while you shop properly."
             : "Your car runs fine, so a few months of shopping costs you little.",
@@ -60,7 +60,7 @@ function model(ctx: Ctx): StepModel {
         waiting: waitingCost.now,
         market: {
           rating: 4,
-          why: "Prices rose only 2.1% in the past year, and loan rates barely moved: 7.54% against 7.64% a year earlier.",
+          why: "Prices rose only 2.1% in a year, and loan rates barely moved (7.54%, from 7.64%).",
           factIds: flat,
         },
         shop: { rating: 2, why: "Buying in a hurry leaves little time to compare written quotes.", factIds: [] },
@@ -71,7 +71,7 @@ function model(ctx: Ctx): StepModel {
         waiting: waitingCost.soon,
         market: {
           rating: 5,
-          why: "A few weeks of shopping lets you compare incentive offers, which averaged $3,490 (about 6.8% of the price) in October 2026.",
+          why: "A few weeks of shopping lets you compare incentives, which averaged $3,490 in October 2026.",
           factIds: ["kbb-incentive-pct-oct-2026"],
         },
         shop: { rating: 5, why: "Enough time to get several out-the-door quotes without stretching it out.", factIds: [] },
@@ -82,8 +82,8 @@ function model(ctx: Ctx): StepModel {
         waiting: waitingCost.wait,
         market: {
           rating: 3,
-          why: "Waiting for a price drop may not pay off: the vehicle tariffs have no end date, and KBB says prices have stayed fairly flat. The federal EV tax credit has also ended.",
-          factIds: ["kbb-tariff-no-sunset", "kbb-waiting-may-not-pay-off", "irs-new-ev-credit-ended"],
+          why: "Waiting for a price drop may not pay off: tariffs have no end date and prices have stayed flat.",
+          factIds: ["kbb-tariff-no-sunset", "kbb-waiting-may-not-pay-off"],
         },
         shop: { rating: 4, why: "Plenty of time to research, though more time doesn't mean a better price.", factIds: ["kbb-waiting-may-not-pay-off"] },
         room: { rating: 5, why: "You'll know what you really need once the change has happened.", factIds: [] },
@@ -136,5 +136,20 @@ export const when: StepSpec = {
     optionId === "wait"
       ? "Put a date in your calendar six months from now to come back. Meanwhile, you can still pick the car and plan how to pay."
       : "Next: pick the car.",
+  against: (id) =>
+    ({
+      now: {
+        text: "Prices are at a record $51,109 on average, and loan rates are still around 7.5%.",
+        factIds: ["kbb-atp-oct-2026", "fed-g19-new-car-loan-60mo-latest"],
+      },
+      soon: {
+        text: "KBB says waiting for a better deal may not pay off, and tariffs have no end date.",
+        factIds: ["kbb-waiting-may-not-pay-off", "kbb-tariff-no-sunset"],
+      },
+      wait: {
+        text: "An aging car can surprise you: a check-engine fix averaged $554 in 2025, and a transmission can cost up to $6,000.",
+        factIds: ["carmd-check-engine-repair-2025", "aaa-transmission-replacement-high"],
+      },
+    })[id]!,
   research,
 };

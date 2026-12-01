@@ -64,7 +64,7 @@ function model(ctx: Ctx): StepModel {
       buy: {
         cost: {
           rating: cost.buy,
-          why: `Owning costs about ${usd(c.buy)} a month all-in at ${c.miles.toLocaleString("en-US")} miles a year, using AAA's averages for depreciation, insurance, finance, fees, fuel and maintenance.`,
+          why: `Owning costs about ${usd(c.buy)} a month all-in at ${c.miles.toLocaleString("en-US")} miles a year, by AAA's averages.`,
           factIds: [
             "aaa-depreciation-per-year",
             "aaa-insurance-per-year",
@@ -76,14 +76,14 @@ function model(ctx: Ctx): StepModel {
         },
         access: {
           rating: 5,
-          why: "A car of your own goes anywhere, any time. Drivers' average commute is far shorter than transit riders'.",
+          why: "A car of your own goes anywhere, any time. Driving commutes average far shorter than transit.",
           factIds: commute,
         },
         flex: { rating: 4, why: "You can sell the car whenever your plans change.", factIds: [] },
         value: { rating: 5, why: "You own the car, so it's worth something when you sell it.", factIds: [] },
         upkeep: {
           rating: 3,
-          why: "Repairs are yours to pay for once the warranty runs out, so AAA suggests budgeting for them every month.",
+          why: "Repairs are yours once the warranty ends, so AAA suggests budgeting for them monthly.",
           factIds: ["aaa-repair-budget-monthly"],
         },
       },
@@ -91,10 +91,10 @@ function model(ctx: Ctx): StepModel {
         cost: {
           rating: cost.lease,
           why:
-            `Leasing costs about ${usd(c.lease)} a month: the average lease payment plus AAA's insurance, fees, fuel and maintenance` +
+            `Leasing costs about ${usd(c.lease)} a month, with insurance, fuel and upkeep.` +
             (c.overMiles > 0
-              ? `, plus up to ${usd((c.overMiles * fact("lease-excess-mile-high")) / 12)} a month for driving past a 12,000-mile limit.`
-              : "."),
+              ? ` Driving past a 12,000-mile limit adds up to ${usd((c.overMiles * fact("lease-excess-mile-high")) / 12)} a month.`
+              : ""),
           factIds: [
             "experian-new-lease-payment",
             "aaa-insurance-per-year",
@@ -108,8 +108,8 @@ function model(ctx: Ctx): StepModel {
           rating: leaseAccess,
           why:
             leaseAccess >= 4
-              ? "A leased car goes anywhere, and your driving fits within a typical lease's mileage limit."
-              : "A leased car goes anywhere, but at your mileage you'd go over a typical lease limit and pay for every extra mile.",
+              ? "A leased car goes anywhere, and your driving fits a typical mileage limit."
+              : "A leased car goes anywhere, but you'd go over a typical mileage limit and pay per mile.",
           factIds: ["lease-mileage-limit-low", "lease-mileage-limit-high", "lease-excess-mile-low", "lease-excess-mile-high"],
         },
         flex: {
@@ -126,17 +126,17 @@ function model(ctx: Ctx): StepModel {
       nocar: {
         cost: {
           rating: cost.nocar,
-          why: `A big-city monthly transit pass costs about ${usd(c.nocar)} (Chicago's CTA), far less than a car. Rides and rentals come on top, and we don't have a reliable average for those.`,
+          why: `A monthly transit pass costs about ${usd(c.nocar)} (Chicago's CTA), far less than a car. Rides and rentals come on top.`,
           factIds: ["cta-30-day-pass", "wmata-monthly-pass-low", "wmata-monthly-pass-high"],
         },
         access: {
           rating: nocarAccess,
           why:
             transit === "yes"
-              ? "You said transit, walking or biking gets you where you go most days, though transit trips usually take longer."
+              ? "Transit, walking or biking gets you where you go most days, though trips take longer."
               : transit === "partly"
-                ? "You said transit only covers some of your trips, so you'd pay for rides or rentals for the rest. Transit commutes are also much longer on average."
-                : "You said transit doesn't get you where you go, which makes daily life without a car hard.",
+                ? "Transit covers only some of your trips, so you'd pay for rides or rentals for the rest."
+                : "Transit doesn't get you where you go, which makes daily life without a car hard.",
           factIds: commute,
         },
         flex: { rating: 5, why: "No car means nothing to sell or hand back if your life changes.", factIds: [] },
@@ -172,6 +172,21 @@ function model(ctx: Ctx): StepModel {
     ],
   };
 }
+
+const AGAINST: Record<string, { text: string; factIds: string[] }> = {
+  buy: {
+    text: "It's the priciest way to get around: AAA puts a new car at $12,863 a year, $4,422 of it lost value.",
+    factIds: ["aaa-annual-cost-new-car", "aaa-depreciation-per-year"],
+  },
+  lease: {
+    text: "You pay about $617 a month and own nothing at the end. Going over the mileage cap costs 10 to 25 cents a mile.",
+    factIds: ["experian-new-lease-payment", "lease-excess-mile-low", "lease-excess-mile-high"],
+  },
+  nocar: {
+    text: "Transit is slower: one study of Census data puts the average transit commute at 49.5 minutes, against 26.5 by car.",
+    factIds: ["commute-minutes-public-transit", "commute-minutes-drive-alone"],
+  },
+};
 
 export const whether: StepSpec = {
   id: "whether",
@@ -237,5 +252,6 @@ export const whether: StepSpec = {
     optionId === "nocar"
       ? "Try a month car-free: get a monthly pass and write down every ride or rental you pay for. If those add up to more than a car would cost, come back and choose again."
       : "Next, decide when to get it.",
+  against: (id) => AGAINST[id],
   research,
 };

@@ -93,12 +93,18 @@ function model(ctx: Ctx): StepModel {
         {
           price: {
             rating: priceR[r.m.id],
-            why: `${usd(r.price.value)} (${r.price.note}).`,
+            why:
+              r.price.value === Math.min(...rows.map((x) => x.price.value))
+                ? `It has the lowest price of the ${rows.length}: ${usd(r.price.value)} (${r.price.note}).`
+                : `It costs ${usd(r.price.value)} (${r.price.note}).`,
             factIds: r.price.factIds,
           },
           total: {
             rating: totalR[r.m.id],
-            why: `About ${usd(r.total)} over ${YEARS} years: the price, about ${usd(r.fuel.value)} a year in ${per} at ${miles.toLocaleString("en-US")} miles (from its EPA rating and today's average ${seg === "ev" ? "electricity" : "gas"} price), and AAA's average insurance and maintenance for ${SEGMENT_NAME[seg]}.`,
+            why:
+              r.total === Math.min(...rows.map((x) => x.total))
+                ? `It's the cheapest of the ${rows.length} over ${YEARS} years: about ${usd(r.total)} with ${per}, insurance and upkeep.`
+                : `About ${usd(r.total)} over ${YEARS} years with ${per}, insurance and upkeep.`,
             factIds: [...r.price.factIds, ...r.fuel.factIds, ...segFacts],
           },
         },
@@ -124,6 +130,18 @@ function model(ctx: Ctx): StepModel {
     ],
   };
 }
+
+const AGAINST: Record<string, { text: string; factIds: string[] }> = {
+  corolla: { text: "The Elantra lists for less with the same 35 mpg.", factIds: ["elantra-msrp", "corolla-msrp", "corolla-mpg", "elantra-mpg"] },
+  civic: { text: "It's the priciest of the three compacts, for just 1 mpg more than the Corolla.", factIds: ["civic-msrp", "corolla-msrp", "elantra-msrp", "civic-mpg", "corolla-mpg"] },
+  elantra: { text: "Its price comes from a third-party listing, not Hyundai, so confirm it with a dealer.", factIds: ["elantra-msrp"] },
+  rav4: { text: "It lists highest of the three SUVs, and it's hybrid-only, so there's no cheaper gas version.", factIds: ["rav4-msrp", "crv-msrp", "cx5-msrp", "rav4-hybrid-only"] },
+  crv: { text: "At 30 mpg it burns noticeably more gas than the 43-mpg RAV4 Hybrid.", factIds: ["crv-mpg", "rav4-mpg"] },
+  cx5: { text: "It has the worst fuel economy of the three SUVs: 26 mpg, against 30 and 43.", factIds: ["cx5-mpg", "crv-mpg", "rav4-mpg"] },
+  "equinox-ev": { text: "It's the least efficient of the three EVs at 108 MPGe, so charging costs more.", factIds: ["equinox-ev-mpge", "model-3-mpge", "ioniq-5-mpge"] },
+  "model-3": { text: "It lists highest of the three EVs, and the federal EV credit has ended.", factIds: ["model-3-msrp", "ev-federal-credit"] },
+  "ioniq-5": { text: "At 115 MPGe it's less efficient than the 139-MPGe Model 3, so charging costs more.", factIds: ["ioniq-5-mpge", "model-3-mpge"] },
+};
 
 /** The price step 4 should use: the model chosen here (or the price the user entered). */
 export function chosenModelPrice(ctx: Ctx): Price | undefined {
@@ -177,5 +195,6 @@ export const which: StepSpec = {
       listed: listed(m).value,
       entered: ctx.price(m.id),
     })),
+  against: (id) => AGAINST[id],
   research,
 };

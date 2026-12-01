@@ -19,13 +19,13 @@ function model(ctx: Ctx): StepModel {
       protect: {
         rating: 3,
         why: used
-          ? "A dealer must post a Buyers Guide on every used car, so you know whether it's sold \"as is\" or with a warranty. But there's no federal right to return it."
-          : "A new car comes with the maker's warranty, but there's no federal right to cancel the deal once you sign.",
+          ? "A dealer's Buyers Guide tells you if a used car is sold \"as is\" or with a warranty. There's still no federal right to return it."
+          : "A new car comes with the maker's warranty, but there's no federal right to cancel once you sign.",
         factIds: used ? ["ftc-buyers-guide-threshold", "ftc-buyers-guide-as-is", "ftc-no-federal-cooling-off"] : ["ftc-no-federal-cooling-off"],
       },
       fees: {
         rating: 2,
-        why: "The finance office is where optional add-ons that can cost thousands get added. They're negotiable, but you have to push back.",
+        why: "The finance office is where costly optional add-ons appear, so you have to push back.",
         factIds: ["ftc-addons-optional", "cfpb-addons-optional-taxes-fixed"],
       },
       check: {
@@ -53,7 +53,7 @@ function model(ctx: Ctx): StepModel {
       fees: { rating: 4, why: "The price is listed up front, with less face-to-face pressure to add extras.", factIds: [] },
       check: {
         rating: 2,
-        why: "You first see the car when it's delivered, so the inspection has to happen inside the return window. A history report isn't a substitute.",
+        why: "You first see the car at delivery, so the inspection has to happen inside the return window.",
         factIds: ["carvana-return-days", "ftc-independent-inspection"],
       },
       hassle: { rating: 5, why: "No haggling and no showroom: you order online and the car comes to you.", factIds: [] },
@@ -68,7 +68,7 @@ function model(ctx: Ctx): StepModel {
       fees: { rating: 5, why: "No finance office and no add-ons, just the price you agree on.", factIds: [] },
       check: {
         rating: 4,
-        why: "You can usually bring your own mechanic, and you can get a history report from an approved NMVTIS provider.",
+        why: "You can usually bring your own mechanic and get an NMVTIS history report.",
         factIds: ["ftc-independent-inspection", "nmvtis-purpose-providers"],
       },
       hassle: { rating: 2, why: "You handle the title, payment and paperwork yourself.", factIds: [] },
@@ -205,5 +205,20 @@ export const buy: StepSpec = {
   },
   nextStep: () => "Work through the checklist above, and don't sign until every item is done.",
   checklist,
+  against: (id) =>
+    ({
+      dealer: {
+        text: "There's no federal right to return the car, and the finance office is where costly add-ons appear.",
+        factIds: ["ftc-no-federal-cooling-off", "ftc-addons-optional"],
+      },
+      online: {
+        text: "Your safety net is a short return window: Carvana, for example, gives 7 days and 400 miles.",
+        factIds: ["carvana-return-days", "carvana-return-miles"],
+      },
+      private: {
+        text: "You get the least protection: no federal right to cancel, and no dealer to go back to.",
+        factIds: ["ftc-no-federal-cooling-off"],
+      },
+    })[id]!,
   research,
 };

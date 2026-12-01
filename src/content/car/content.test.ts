@@ -102,3 +102,21 @@ test("keyword match routes car lines to the chain and nothing else", () => {
     assert.ok(!carChain.matches(line), line);
   }
 });
+
+test("verdict copy stays short: reasons and the case against are 1-2 sentences, about 3 lines on a phone", () => {
+  const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean).length;
+  for (const step of built) {
+    for (const j of journeysFor(step)) {
+      const ctx = makeCtx(carChain, j);
+      const m = step.model(ctx);
+      for (const o of m.options) {
+        const a = step.against(o.id, ctx);
+        assert.ok(a && a.text.length <= 140 && sentences(a.text) <= 2, `${step.id} against ${o.id}: "${a?.text}"`);
+        for (const c of m.criteria) {
+          const why = m.cells[o.id][c.id].why;
+          assert.ok(why.length <= 140 && sentences(why) <= 2, `${step.id} ${o.id}/${c.id} too long (${why.length}): "${why}"`);
+        }
+      }
+    }
+  }
+});

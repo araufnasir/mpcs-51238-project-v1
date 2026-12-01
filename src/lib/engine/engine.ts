@@ -79,6 +79,7 @@ export function citedFactIds(step: StepSpec, ctx: Ctx): string[] {
   const ids = new Set<string>();
   for (const row of Object.values(m.cells)) for (const cell of Object.values(row)) cell.factIds.forEach((i) => ids.add(i));
   for (const n of m.numbers) n.factIds.forEach((i) => ids.add(i));
+  for (const o of m.options) step.against(o.id, ctx).factIds.forEach((i) => ids.add(i));
   for (const d of step.research.dissent) d.factIds.forEach((i) => ids.add(i));
   return [...ids];
 }
@@ -119,6 +120,11 @@ export function roadmap(chain: Chain, journey: Journey): { step: StepSpec; statu
 export function canOpen(chain: Chain, journey: Journey, stepId: string): boolean {
   const row = roadmap(chain, journey).find((r) => r.step.id === stepId);
   return row?.status === "done" || row?.status === "current";
+}
+
+export function firstSentence(text: string): string {
+  const m = text.match(/^.*?[.!?](?=\s|$)/);
+  return (m ? m[0] : text).trim();
 }
 
 const points = (n: number) => `${n} point${n === 1 ? "" : "s"}`;
@@ -164,8 +170,10 @@ export type Verdict = {
   runnerUp: Ranked;
   margin: number;
   confidence: "clear" | "close";
+  /** One sentence: the first sentence of the strongest reason. */
+  summary: string;
   arguments: Argument[];
-  counter: { text: string; facts: Fact[]; whyItLoses: string } | null;
+  counter: { text: string; facts: Fact[]; whyItLoses: string };
   flip: Flip;
   /** For steps with price inputs: the price at which the runner-up would take the lead. */
   priceFlip: { optionId: string; name: string; price: number } | null;
@@ -186,7 +194,7 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
   const byEdge = [...model.criteria]
     .map((c) => ({ c, edge: c.weight * (L[c.id].rating - R[c.id].rating), own: c.weight * L[c.id].rating }))
     .sort((a, b) => b.edge - a.edge || b.own - a.own);
-  const picked = byEdge.filter((x) => x.edge > 0).slice(0, 3);
+  const picked = byEdge.filter((x) => x.edge > 0).slice(0, 2);
   // Fill to two only with real strengths (4+ of 5), never with a weakness.
   for (const x of [...byEdge].sort((a, b) => b.own - a.own)) {
     if (picked.length >= 2) break;
@@ -198,20 +206,18 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     facts: factsById(chain, L[c.id].factIds),
   }));
 
-  const dissent = step.research.dissent.find((d) => d.optionId === leader.optionId);
+  const against = step.against(leader.optionId, ctx);
   const top = byEdge[0]?.c.name.toLowerCase() ?? "what matters to you";
-  const counter = dissent
-    ? {
-        text: dissent.text,
-        facts: factsById(chain, dissent.factIds),
-        whyItLoses:
-          margin > CLOSE_CALL_POINTS
-            ? `It still comes out ${points(margin)} ahead of the runner-up (${runnerUp.name}) on what you told us matters, mostly ${top}.`
-            : margin === 0
-              ? `It's a tie with ${runnerUp.name} on points; it edges ahead on ${top}.`
-              : `It's close: only ${points(margin)} ahead of the runner-up (${runnerUp.name}). The edge comes from ${top}.`,
-      }
-    : null;
+  const counter = {
+    text: against.text,
+    facts: factsById(chain, against.factIds),
+    whyItLoses:
+      margin > CLOSE_CALL_POINTS
+        ? `It still leads ${runnerUp.name} by ${points(margin)}, mostly on ${top}.`
+        : margin === 0
+          ? `It ties ${runnerUp.name} on points and edges ahead on ${top}.`
+          : `Close: it leads ${runnerUp.name} by only ${points(margin)}, on ${top}.`,
+  };
 
   return {
     ranked,
@@ -219,6 +225,7 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     runnerUp,
     margin,
     confidence: margin <= CLOSE_CALL_POINTS ? "close" : "clear",
+    summary: firstSentence(args[0]?.why ?? ""),
     arguments: args,
     counter,
     flip: findFlip(chain, step, journey, leader.optionId, model),
