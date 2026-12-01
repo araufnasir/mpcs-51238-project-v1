@@ -3,6 +3,7 @@
 // every object is built fresh, so keys like "__proto__" can't do anything.
 
 import { allQuestions } from "./engine.ts";
+import { inRange, LISTING_FLAGS, type ListingFacts } from "../listing.ts";
 import type { Chain, Journey, StepId } from "./types.ts";
 
 const MAX_PRICE = 500_000;
@@ -41,6 +42,22 @@ export function sanitizeJourney(chain: Chain, data: unknown): Journey {
     if (typeof p === "number" && Number.isFinite(p) && p > 0 && p <= MAX_PRICE) {
       out.prices = { ...out.prices, [id]: Math.round(p) };
     }
+  }
+  if (isRecord(data.listing)) {
+    const l = data.listing;
+    const listing: ListingFacts = {
+      flags: Array.isArray(l.flags)
+        ? [...new Set(l.flags.filter((f): f is ListingFacts["flags"][number] => LISTING_FLAGS.includes(f as never)))]
+        : [],
+    };
+    const price = inRange(l.price, "price");
+    const year = inRange(l.year, "year");
+    const mileage = inRange(l.mileage, "mileage");
+    if (price !== undefined) listing.price = price;
+    if (year !== undefined) listing.year = year;
+    if (mileage !== undefined) listing.mileage = mileage;
+    if (typeof l.model === "string" && chain.listingModels.includes(l.model)) listing.model = l.model;
+    out.listing = listing;
   }
   return out;
 }

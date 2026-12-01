@@ -74,6 +74,29 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
   - **Maverick:** the base hybrid is confirmed by two sources, contradicted by one.
 - **Used cars** use the current model's EPA rating and RepairPal and IIHS data, so treat them as approximate.
 
+### Step 3: cars under $10,000 (`research/budget-*.ts`)
+
+- **Prices** are CarGurus' nationwide average asking prices for each model year (Dec 2026), not transaction prices.
+  - The pages state no average mileage, so there is **no price by mileage band**. A pasted listing is compared by model and year only.
+- **Failed, so not used:** `b-civic-awd` and `b-civic-seats`. The spec page showed only the coupe, not the sedan.
+- **Camry 2010 and 2011 NHTSA stars:** gaps. 2010 is "Not Rated", and 2011 has two records with different ratings. Safety isn't scored when a Camry is on the shortlist.
+- **NHTSA complaint and recall counts** come from NHTSA's public API on 2026-12-01. They're shown as numbers; the app doesn't call any year a "problem year" by its own threshold.
+- **Seats for Prius, Mazda3, Fit and Elantra** come from AutoPadre, a third-party site.
+- **"No AWD" for older FWD models** rests on NHTSA's vehicle description of one version ("FWD").
+- **"AWD standard" for the 2011-2013 Subarus:** each fact's URL is NHTSA's listing, but the proof that AWD is standard is Subaru's press kits (2012 Forester and Impreza, 2013 Outback), cited in the check notes. Nothing for the 2011 Outback was fetched.
+- **RAV4 2009-2010 seats, and NHTSA stars for the 2010 CR-V and 2009-2010 RAV4:** gaps (NHTSA says "Not Rated").
+
+### Step 3: AWD/4WD as a paid option (`research/awd-options.ts`)
+
+- **Costs** are differences between two Cars.com MSRPs on the same page, measured from the base trim the app prices. For example, Model 3 AWD is +$10,500, because AWD starts at the Premium trim.
+- **Maverick and Mazda3 Hatchback:** "AWD available, price not verified". Maverick FWD and AWD are listed at the same price; Mazda3 AWD comes only on a different trim.
+- **"No AWD option" (0)** for Civic, Accord, Civic Hatchback and others means Cars.com lists no AWD trim, and some pages show only some trims.
+- **Used cars** with optional AWD are shown as "AWD available, price not verified", because used listings mix AWD and FWD.
+
+### Repair reserve (our assumption)
+
+- The app holds back **$1,000** of the budget for any used car. That's our choice, not a sourced figure. The reasons shown are sourced: CarMD's $554 average check-engine fix (2025) and AAA's $103/month upkeep budget.
+
 ### Step 4: Pay
 
 - **KBB depreciation curve** (`dep-pct-year-1` to `-5`)
@@ -98,6 +121,14 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
 
 - **`nhtsa-vehicles-recalled-2024`** (29.3 million vehicles)
   - Source: vehicle-safety.org citing NHTSA; NHTSA's own pages returned 403.
+
+### Before you buy (`research/before-you-buy.ts`)
+
+- **Inspection cost** ($132 to $200): Cars.com, citing RepairPal (Oct 2024).
+- **Test-drive checklist:** Kelley Blue Book, an editorial source. No FTC test-drive guidance was found.
+- **Illinois:** the RUT-50 private-party tax is verified from tax.illinois.gov.
+  - The title fee, registration fee and title-transfer steps are **not verified**: ilsos.gov returned 403 to our fetch tool, and we didn't try to get around it. The app tells people to check ilsos.gov and quotes no fees.
+- **NHTSA recall lookup by VIN:** nhtsa.gov returned 403, so the app doesn't cite it. The recall item points to NHTSA's site and quotes only the sourced 2024 recall total.
 
 ## Looked for, not found (gaps the app works around)
 

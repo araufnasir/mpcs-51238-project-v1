@@ -5,7 +5,7 @@ import { amountsToRatings, interestPaid, loanPayment, usd } from "../../../lib/e
 import { research } from "../research/pay.ts";
 import { fact } from "../facts.ts";
 import { carPrice, milesFor, yearsKept } from "./shared.ts";
-import { choseUsed, chosenModelPrice } from "./which.ts";
+import { choseUsed, chosenModelPrice, REPAIR_RESERVE, RESERVE_FACTS } from "./which.ts";
 
 const LOAN_MONTHS = 60;
 
@@ -313,5 +313,19 @@ export const pay: StepSpec = {
         factIds: ["experian-lease-payment"],
       },
     })[id]!,
+  // Used cars (and every low budget, which is used only): a short before-you-buy list.
+  checklist: (_optionId, ctx) =>
+    choseUsed(ctx)
+      ? [
+          {
+            text: `Keep ${usd(REPAIR_RESERVE)} aside for early repairs, out of what you spend on the car. Our assumption, not a quote.`,
+            factIds: RESERVE_FACTS,
+          },
+          {
+            text: "Pay for an independent inspection, typically $132 to $200, before you pay for the car.",
+            factIds: ["ppi-cost-low", "ppi-cost-high"],
+          },
+        ]
+      : [],
   research,
 };

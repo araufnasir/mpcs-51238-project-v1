@@ -398,6 +398,14 @@ function relaxationsFor(step: StepSpec, q: QuestionSpec, ctx: Ctx) {
     return out.sort((a, b) => a.label.split(/,| and /).length - b.label.split(/,| and /).length);
   }
   const from = q.answers.find((a) => a.id === current)?.label ?? current;
+  if (q.ordered) {
+    // A scale: try the next answers up, nearest first.
+    const i = q.answers.findIndex((a) => a.id === current);
+    return q.answers
+      .slice(i + 1)
+      .filter((a) => !RELAXED.has(a.id))
+      .map((a) => ({ answerId: a.id, label: `Change ${q.short ?? "this answer"} to "${a.label}"`, from }));
+  }
   return visibleAnswers(q, ctx)
     .filter((a) => a.id !== current)
     .sort((a, b) => Number(RELAXED.has(b.id)) - Number(RELAXED.has(a.id)))
@@ -425,7 +433,7 @@ export function blockers(step: StepSpec, ctx: Ctx, max = 2): Blocked | null {
     for (const r of relaxationsFor(step, q, ctx)) {
       const alt = ctx.with(q.id, r.answerId);
       const n = optionCount(step, alt);
-      if (n > 0 && (!best || (!q.chips && n > best.count))) {
+      if (n > 0 && (!best || (!q.chips && !q.ordered && n > best.count))) {
         best = {
           changes: [{ questionId: q.id, answerId: r.answerId, label: r.label, short: q.short ?? q.id }],
           sentence: `${r.label} and ${describe(n, alt)}.`,

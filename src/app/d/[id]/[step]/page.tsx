@@ -34,6 +34,7 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
         backHref={prev ? `/d/${id}/${step.id}?q=${prev.id}` : `/d/${id}`}
         usingNote={step.usingNote?.(ctx)}
         answers={visibleAnswers(question, ctx)}
+        note={question.note?.(ctx)}
         chipOptions={question.chips?.options.filter((o) => !(question.chips?.hidden?.(ctx) ?? []).includes(o.id))}
       />
     );

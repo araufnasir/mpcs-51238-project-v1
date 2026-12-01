@@ -2,6 +2,7 @@
 // the engine (engine.ts) turns a step spec + the user's answers into a verdict.
 
 import type { StepId, StepResearch, Unit } from "../../content/types.ts";
+import type { ListingFacts } from "../listing.ts";
 
 export type { StepId };
 
@@ -12,6 +13,8 @@ export type Journey = {
   answers: Record<string, string>; // questionId -> answerId (question ids are unique across the chain)
   choices: Partial<Record<StepId, string>>; // stepId -> optionId the user went with
   prices: Record<string, number>; // modelId -> price the user entered (usd)
+  /** Numbers extracted from a pasted private-sale listing. The pasted text itself is never stored. */
+  listing?: ListingFacts;
 };
 
 export type AnswerSpec = {
@@ -26,6 +29,10 @@ export type QuestionSpec = {
   prompt: string;
   /** Short name for buttons, e.g. "body style" ("Change body style"). */
   short?: string;
+  /** Answers form a scale (e.g. budget bands): a fix suggests the nearest answer that works, not the loosest. */
+  ordered?: boolean;
+  /** One line shown above the prompt, e.g. why an earlier question was skipped. */
+  note?: (ctx: Ctx) => string | undefined;
   help?: string;
   answers: AnswerSpec[];
   /** Used before the question is answered (for "show my work" and the content tests). Never shown as the user's answer. */
@@ -117,6 +124,7 @@ export type Chain = {
   name: string;
   steps: StepSpec[];
   priceable: string[]; // model ids whose price the user may enter
+  listingModels: string[]; // model ids a pasted listing can be matched to
   /** The single next action once every needed step is decided. */
   planNext(ctx: Ctx, choiceName: (step: StepId) => string | undefined): string;
   /** True if a one-line description belongs to this chain. */

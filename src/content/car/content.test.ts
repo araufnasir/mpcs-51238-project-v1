@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { carChain } from "./chain.ts";
-import { allQuestions, blockers, chainFacts, citedFactIds, isShipped, leaderOf, makeCtx, stepQuestions } from "../../lib/engine/engine.ts";
+import { allQuestions, blockers, chainFacts, citedFactIds, isShipped, leaderOf, makeCtx, stepQuestions, visibleAnswers } from "../../lib/engine/engine.ts";
 import { sanitizeJourney } from "../../lib/engine/journey.ts";
+import { VERSIONS as VERSIONS_ALL, BUDGET_CAP as CAPS, spendFor, awdStatus } from "./steps/which.ts";
 import { emptyJourney } from "../../lib/engine/engine.ts";
 import type { Journey, StepSpec } from "../../lib/engine/types.ts";
 
@@ -177,7 +178,7 @@ test("step 3 never shows a car over budget or failing a hard filter, and says so
       assert.ok(price <= cap, `${o.id} at ${price} is over the ${cap} budget`);
       if (body !== "any") assert.equal(v.model.body, body, `${o.id} isn't a ${body}`);
       if (fuel !== "any") assert.equal(v.model.fuel, fuel, `${o.id} isn't ${fuel}`);
-      if (needs.includes("awd")) assert.equal(maybeFact(`${v.model.id}-awd`), 1, `${o.id} has no AWD`);
+      if (needs.includes("awd")) assert.notEqual(awdStatus(v).kind, "none", `${o.id} has no AWD, standard or optional`);
       if (needs.includes("seats6")) assert.ok((maybeFact(`${v.model.id}-seats`) ?? 0) >= 6, `${o.id} has under 6 seats`);
       if (needs.includes("tow")) assert.ok((maybeFact(`${v.model.id}-tow`) ?? 0) > 0, `${o.id} can't tow`);
     }
@@ -212,7 +213,8 @@ test("skipped questions never change the leader", () => {
       const asked = new Set(stepQuestions(step, ctx).map((q) => q.id));
       for (const q of step.questions) {
         if (asked.has(q.id)) continue;
-        const leaders = new Set(q.answers.map((a) => leaderOf(step, ctx.with(q.id, a.id))));
+        // Only answers the screen would actually offer here count.
+        const leaders = new Set(visibleAnswers(q, ctx).map((a) => leaderOf(step, ctx.with(q.id, a.id))));
         assert.ok(leaders.size <= 1, `${step.id}: skipped "${q.id}" would change the leader`);
       }
     }
@@ -237,7 +239,8 @@ test("step 5 uses step 3's new-or-used answer instead of asking again", () => {
   for (const j of journeysFor(buy)) {
     const ctx = makeCtx(carChain, j);
     const ids = buy.model(ctx).options.map((o) => o.id);
-    const used = j.choices.which?.endsWith("-used") ?? ctx.answer("new-used") === "used";
+    const chosen = j.choices.which ? VERSIONS_ALL.find((v) => v.id === j.choices.which) : undefined;
+    const used = chosen ? chosen.used : ctx.answer("new-used") === "used";
     if (used) assert.deepEqual(ids.sort(), ["cpo", "dealer", "private"]);
     else assert.ok(!ids.includes("private") && !ids.includes("cpo"), `new car offered ${ids}`);
     const note = buy.usingNote!(ctx)!;
@@ -285,28 +288,83 @@ test("keeping a car 7+ years at under 10,000 miles never returns lease", () => {
   }
 });
 
-test("truck + AWD shows blocker buttons; relaxing one keeps the other answers and finds cars", () => {
+test("truck + AWD now returns trucks, with the 4WD option labelled and costed", () => {
   const which = carChain.steps.find((s) => s.id === "which")!;
-  const answers = { budget: "over40", "new-used": "new", body: "truck", needs: "awd", priorities: "cost+safety", miles: "high" };
+  const answers = { budget: "over30", "new-used": "new", body: "truck", needs: "awd", priorities: "cost+safety", miles: "high" };
+  const ctx = makeCtx(carChain, { ...emptyJourney(), answers, choices: { whether: "car" as const } });
+  const m = which.model(ctx);
+  assert.ok(m.options.length > 0, "trucks are shown");
+  for (const o of m.options) {
+    const v = VERSIONS_ALL.find((x) => x.id === o.id)!;
+    assert.equal(v.model.body, "truck");
+    const awd = awdStatus(v);
+    assert.notEqual(awd.kind, "none");
+    const why = m.cells[o.id].price.why;
+    if (awd.kind === "option") {
+      if (awd.cost !== undefined) {
+        assert.ok(why.includes(`4WD is an option, +$${awd.cost.toLocaleString("en-US")}`), why);
+        const shown = why.match(/\$([\d,]+)/)![1];
+        const total = m.numbers.find((n) => n.id === `${o.id}-total`)!;
+        assert.ok(total.formula.startsWith(`$${shown} price`), "the 4WD cost is in the price used for the total");
+      } else assert.match(why, /4WD available, price not verified/);
+    }
+  }
+});
+
+test("the blocker flow still works for an impossible combination: electric minivan", () => {
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  const answers = { budget: "over30", "new-used": "new", body: "minivan", fuel: "ev", priorities: "cost+space", miles: "typical" };
   const journey = { ...emptyJourney(), answers, choices: { whether: "car" as const } };
   const ctx = makeCtx(carChain, journey);
   assert.equal(which.model(ctx).options.length, 0);
   const b = blockers(which, ctx)!;
-  assert.ok(b && b.fixes.length >= 1 && b.fixes.length <= 2);
-  assert.match(b.headline, /Truck \+ AWD/);
-  assert.equal(b.fixes[0].sentence, "Drop AWD and 3 trucks fit.");
+  assert.ok(b.fixes.length >= 1 && b.fixes.length <= 2);
+  assert.match(b.headline, /Minivan \+ Electric/);
   assert.notEqual(b.fixes[0].changes[0].questionId, "budget");
   for (const f of b.fixes) {
-    // What the "Relax this and see" button saves: only these answers change.
     const relaxed = sanitizeJourney(carChain, {
       ...journey,
       answers: { ...journey.answers, ...Object.fromEntries(f.changes.map((c) => [c.questionId, c.answerId])) },
     });
     const changed = new Set(f.changes.map((c) => c.questionId));
     for (const [k, v] of Object.entries(answers)) if (!changed.has(k)) assert.equal(relaxed.answers[k], v, `kept ${k}`);
-    assert.deepEqual(relaxed.choices, journey.choices);
     assert.ok(which.model(makeCtx(carChain, relaxed)).options.length > 0, `"${f.sentence}" finds cars`);
   }
+});
+
+test("budgets under $10k skip new-or-used and say why; no car is shown above budget minus the reserve", () => {
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  for (const budget of ["under5", "5to10"]) {
+    const ctx = makeCtx(carChain, { ...emptyJourney(), answers: { budget } });
+    assert.ok(!stepQuestions(which, ctx).some((q) => q.id === "new-used"), `${budget} still asks new or used`);
+    assert.match(which.questions.find((q) => q.id === "body")!.note!(ctx)!, /Under \$10,000 means used/);
+    assert.ok(which.model(ctx).options.every((o) => VERSIONS_ALL.find((v) => v.id === o.id)!.used));
+  }
+  for (const budget of ["10to20", "20to30", "over30", "unsure"]) {
+    const ctx = makeCtx(carChain, { ...emptyJourney(), answers: { budget } });
+    assert.ok(stepQuestions(which, ctx).some((q) => q.id === "new-used"), `${budget} should ask new or used`);
+    assert.equal(which.questions.find((q) => q.id === "body")!.note!(ctx), undefined);
+  }
+  for (const j of journeysFor(which)) {
+    const ctx = makeCtx(carChain, j);
+    const cap = CAPS[ctx.answer("budget")];
+    for (const o of which.model(ctx).options) {
+      const v = VERSIONS_ALL.find((x) => x.id === o.id)!;
+      assert.ok(spendFor(v, ctx) <= cap, `${o.id} costs ${spendFor(v, ctx)} with the reserve, over ${cap}`);
+    }
+  }
+});
+
+test("when reliability is a priority but not scored, the verdict says so and names the cars", () => {
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  const hit = journeysFor(which)
+    .map((j) => ({ ...j, answers: { ...j.answers, priorities: "cost+reliability" } }))
+    .map((j) => which.model(makeCtx(carChain, j)))
+    .find((m) => m.options.length > 1 && !m.criteria.some((c) => c.id === "reliability"));
+  assert.ok(hit, "some shortlist lacks reliability data");
+  assert.match(hit!.notice ?? "", /Reliability isn't scored: no sourced rating for the /);
+  const named = hit!.notice!.match(/rating for the (.+?)\./)![1];
+  assert.ok(hit!.options.some((o) => named.includes(o.name)));
 });
 
 test("every no-match state in every step offers a fix that leads to a result, budget last", () => {
@@ -329,5 +387,16 @@ test("every no-match state in every step offers a fix that leads to a result, bu
         assert.ok(!nonBudget, `${step.id}: budget suggested first but another answer would fix ${JSON.stringify(j.answers)}`);
       }
     }
+  }
+});
+
+test("under $10k, AWD for snow has answers: cars with AWD standard", () => {
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  const m = which.model(makeCtx(carChain, { ...emptyJourney(), answers: { budget: "5to10", needs: "awd" } }));
+  assert.ok(m.options.length >= 2, "AWD cars under $10k");
+  for (const o of m.options) {
+    const v = VERSIONS_ALL.find((x) => x.id === o.id)!;
+    assert.equal(v.tier, "budget");
+    assert.equal(awdStatus(v).kind, "standard");
   }
 });

@@ -19,6 +19,7 @@ export function QuestionScreen({
   usingNote,
   answers,
   chipOptions,
+  note,
 }: {
   id: string;
   step: StepSpec;
@@ -31,6 +32,7 @@ export function QuestionScreen({
   /** Answers allowed right now (some chips can be hidden). */
   answers: QuestionSpec["answers"];
   chipOptions?: { id: string; label: string }[];
+  note?: string;
 }) {
   return (
     <div className={page}>
@@ -50,6 +52,7 @@ export function QuestionScreen({
       </div>
 
       <UsingNote id={id} note={usingNote} />
+      {note ? <p className="mt-6 rounded-2xl bg-stone px-4 py-3 text-sm">{note}</p> : null}
 
       <h1 className={`${h1} mt-10`}>{question.prompt}</h1>
       {question.help ? <p className="mt-3 text-lg text-muted">{question.help}</p> : null}

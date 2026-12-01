@@ -123,3 +123,25 @@ test("saved journeys: new step 3 answers are accepted, old or malformed ones are
   assert.deepEqual(sanitizeJourney(carChain, { ...raw, answers: { priorities: "safety+cost" } }).answers, {});
   assert.deepEqual(sanitizeJourney(carChain, { ...raw, answers: { priorities: "cost+safety+space" } }).answers, {});
 });
+
+test("old saved budget answers from earlier bands are dropped; listing numbers are validated", () => {
+  const clean = sanitizeJourney(carChain, {
+    chain: "car",
+    version: 2,
+    answers: { budget: "30to40", body: "suv" },
+    choices: {},
+    prices: {},
+    listing: { price: 9_999_999, year: 1800, mileage: -4, model: "<script>", flags: ["salvage", "bogus", "wire"] },
+  });
+  assert.deepEqual(clean.answers, { body: "suv" });
+  assert.deepEqual(clean.listing, { flags: ["salvage", "wire"] });
+  const ok = sanitizeJourney(carChain, {
+    chain: "car",
+    version: 2,
+    answers: {},
+    choices: {},
+    prices: {},
+    listing: { price: 6800.4, year: 2012, mileage: 128500, model: "corolla", flags: [] },
+  });
+  assert.deepEqual(ok.listing, { flags: [], price: 6800, year: 2012, mileage: 128500, model: "corolla" });
+});

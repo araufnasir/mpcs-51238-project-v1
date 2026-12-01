@@ -9,6 +9,8 @@ import { sanitizeJourney } from "@/lib/engine/journey";
 import type { Journey } from "@/lib/engine/types";
 import { isUuid } from "@/lib/decision-data";
 import { loadJourney } from "@/lib/journeys";
+import { compareToAverage, parseListing } from "@/lib/listing";
+import { LISTING_PATTERNS, listingAverage } from "@/content/car/steps/which";
 import { getSupabase } from "@/lib/supabase";
 
 // Every write runs as the signed-in Clerk user; RLS limits it to that user's rows.
@@ -141,4 +143,24 @@ export async function relax(formData: FormData) {
   }
   await save(id, next);
   redirect(`/d/${id}/${step.id}`);
+}
+
+/**
+ * Quick check of a pasted private-sale listing. The text is parsed here with plain code and then
+ * dropped: only the extracted numbers and flags are saved (validated again by sanitizeJourney).
+ */
+export async function checkListing(formData: FormData) {
+  const id = String(formData.get("id"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const { journey } = await loadJourney(id);
+  if (!canOpen(carChain, journey, "buy")) redirect(`/d/${id}`);
+  const result = parseListing(formData.get("listing"), LISTING_PATTERNS);
+  if (!result.ok) redirect(`/d/${id}/listing?error=${result.error.startsWith("That's too long") ? "long" : "empty"}`);
+  const facts = result.facts;
+  if (facts.price !== undefined && facts.model && facts.year !== undefined) {
+    const avg = listingAverage(facts.model, facts.year);
+    if (avg && compareToAverage(facts.price, avg.value).farBelow) facts.flags = [...facts.flags, "far-below"];
+  }
+  await save(id, { ...journey, listing: facts });
+  redirect(`/d/${id}/listing`);
 }

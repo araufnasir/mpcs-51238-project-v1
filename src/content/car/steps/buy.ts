@@ -1,8 +1,12 @@
 // Step 5: where to buy, plus a checklist built from earlier answers. All claims are FTC/CFPB/NHTSA-sourced.
 
 import type { ChecklistItem, Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
-import { research } from "../research/buy.ts";
-import { choseUsed } from "./which.ts";
+import { research as base } from "../research/buy.ts";
+import { research as beforeYouBuy } from "../research/before-you-buy.ts";
+import { choseUsed, REPAIR_RESERVE, RESERVE_FACTS } from "./which.ts";
+import { usd } from "../../../lib/engine/math.ts";
+
+const research = { ...base, facts: [...base.facts, ...beforeYouBuy.facts.filter((f) => f.status !== "failed")] };
 
 function model(ctx: Ctx): StepModel {
   const used = choseUsed(ctx);
@@ -186,8 +190,16 @@ function checklist(optionId: string, ctx: Ctx): ChecklistItem[] {
   }
   if (used) {
     items.push({
-      text: "Pay an independent mechanic to inspect the car. A history report is not a substitute.",
-      factIds: ["ftc-independent-inspection"],
+      text: "Pay an independent mechanic to inspect it before you buy, typically $132 to $200. A history report is not a substitute.",
+      factIds: ["ppi-cost-low", "ppi-cost-high", "ftc-independent-inspection"],
+    });
+    items.push({
+      text: "Test-drive it: check blind spots, listen with the audio off, and watch for pulling, grinding or warning lights.",
+      factIds: ["test-drive-checklist"],
+    });
+    items.push({
+      text: `Keep ${usd(REPAIR_RESERVE)} of your budget aside for early repairs. That's our assumption, not a quote.`,
+      factIds: RESERVE_FACTS,
     });
     items.push({
       text: "Get a vehicle history report from an approved NMVTIS provider.",
@@ -205,6 +217,24 @@ function checklist(optionId: string, ctx: Ctx): ChecklistItem[] {
         factIds: ["ftc-buyers-guide-as-is"],
       });
     }
+  }
+  if (optionId === "private") {
+    items.push({
+      text: "Meet in person and pay at your bank. Anyone asking for a wire transfer or gift cards is running a scam.",
+      factIds: ["ftc-no-wire-gift-card"],
+    });
+    items.push({
+      text: "Never pay a deposit before you've seen the car and the title in person.",
+      factIds: ["ftc-deposit-scam"],
+    });
+    items.push({
+      text: "In Illinois, file Form RUT-50 and pay the private-sale tax within 30 days ($290 for a 3-year-old car under $15,000).",
+      factIds: ["il-private-sale-tax"],
+    });
+    items.push({
+      text: "Then title and register it with the Illinois Secretary of State. We couldn't confirm the current fees, so check ilsos.gov.",
+      factIds: [],
+    });
   }
   if (optionId === "online") {
     items.push({

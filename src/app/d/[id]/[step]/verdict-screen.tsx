@@ -229,6 +229,14 @@ export function VerdictScreen({
         </Disclosure>
       </div>
 
+      {step.id === "buy" && v.ranked.some((r) => r.optionId === "private") ? (
+        <p className="mt-8">
+          <Link href={`/d/${id}/listing`} className={btn.quiet}>
+            Buying privately? Paste a listing for a quick check →
+          </Link>
+        </p>
+      ) : null}
+
       <p className="mt-8">
         <Link href={`/d/${id}/${step.id}/work`} className={btn.quiet}>
           Show my work →

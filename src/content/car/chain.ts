@@ -5,7 +5,7 @@ import { whether } from "./steps/whether.ts";
 import { pay } from "./steps/pay.ts";
 import { buy } from "./steps/buy.ts";
 import { when } from "./steps/when.ts";
-import { VERSIONS, which } from "./steps/which.ts";
+import { BUDGET_MODELS, MODELS, VERSIONS, which } from "./steps/which.ts";
 
 const KEYWORDS =
   /\b(car|cars|vehicle|auto|automobile|lease|leasing|suv|sedan|truck|hatchback|minivan|ev|evs|electric car|hybrid|drive|driving|dealer|dealership|corolla|civic|rav4|tesla|honda|toyota|hyundai|mazda|chevy|chevrolet)\b/i;
@@ -21,6 +21,7 @@ export const carChain: Chain = {
     buy,
   ],
   priceable: VERSIONS.map((v) => v.id),
+  listingModels: [...new Set([...MODELS, ...BUDGET_MODELS].map((m) => m.id))],
   planNext: (ctx, name) => {
     if (ctx.choice("whether") === "nocar") return whether.nextStep("nocar", ctx);
     const car = name("which") ?? "car you picked";
