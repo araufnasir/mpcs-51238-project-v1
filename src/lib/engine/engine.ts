@@ -353,3 +353,159 @@ export function findPriceFlip(
   }
   return { optionId: input.id, name: runnerUp.name, price: Math.floor(lo / 100) * 100 };
 }
+
+/** One way out of a no-match result: change one answer (or two) and this many options appear. */
+export type Fix = {
+  changes: { questionId: string; answerId: string; label: string; short: string }[];
+  /** e.g. "Drop AWD and 3 trucks fit." */
+  sentence: string;
+  count: number;
+};
+
+export type Blocked = {
+  /** e.g. "Truck + AWD for snow matches nothing." */
+  headline: string;
+  fixes: Fix[];
+};
+
+const RELAXED = new Set(["any", "none", "unsure", "either"]);
+
+function optionCount(step: StepSpec, ctx: Ctx): number {
+  const m = step.model(ctx);
+  return m.options.length === 0 ? 0 : (m.count ?? m.options.length);
+}
+
+/** Candidate single-answer relaxations for a question, most permissive first. */
+function relaxationsFor(step: StepSpec, q: QuestionSpec, ctx: Ctx) {
+  const current = ctx.answer(q.id);
+  if (q.chips) {
+    // Pick-several: drop chosen chips, fewest first (keeps as much of what they asked for as possible).
+    if (current === "none") return [];
+    const chosen = current.split("+");
+    const label = (c: string) => shortChip(q.chips!.options.find((o) => o.id === c)?.label ?? c);
+    const from = chosen.map((c) => q.chips!.options.find((o) => o.id === c)?.label ?? c).join(" + ");
+    const out: { answerId: string; label: string; from: string }[] = [];
+    for (let mask = 1; mask < 1 << chosen.length; mask++) {
+      const drop = chosen.filter((_, i) => mask & (1 << i));
+      const rest = chosen.filter((c) => !drop.includes(c));
+      const names = drop.map(label);
+      out.push({
+        answerId: rest.length ? rest.join("+") : "none",
+        label: `Drop ${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]}`,
+        from,
+      });
+    }
+    return out.sort((a, b) => a.label.split(/,| and /).length - b.label.split(/,| and /).length);
+  }
+  const from = q.answers.find((a) => a.id === current)?.label ?? current;
+  return visibleAnswers(q, ctx)
+    .filter((a) => a.id !== current)
+    .sort((a, b) => Number(RELAXED.has(b.id)) - Number(RELAXED.has(a.id)))
+    .map((a) => ({ answerId: a.id, label: `Change ${q.short ?? "this answer"} to "${a.label}"`, from }));
+}
+
+const shortChip = (label: string) => label.replace(/ for snow$/, "").replace(/^Towing or hauling$/, "towing");
+
+/**
+ * Why a step has no result, and the smallest set of answer changes (one, else two) that gives at least
+ * one option. Budget fixes come last unless budget is the only way out. At most `max` fixes.
+ */
+export function blockers(step: StepSpec, ctx: Ctx, max = 2): Blocked | null {
+  if (optionCount(step, ctx) > 0) return null;
+  // Only answers the person actually gave can be "in the way".
+  const qs = step.questions.filter((q) => ctx.answered(q.id));
+  const isBudget = (qid: string) => qid === "budget";
+  const describe = (n: number, alt: Ctx) =>
+    `${step.describeCount?.(n, alt) ?? `${n} option${n === 1 ? "" : "s"}`} ${n === 1 ? "fits" : "fit"}`;
+
+  const singles: Fix[] = [];
+  const fromLabels = new Map<string, string>();
+  for (const q of qs) {
+    let best: Fix | null = null;
+    for (const r of relaxationsFor(step, q, ctx)) {
+      const alt = ctx.with(q.id, r.answerId);
+      const n = optionCount(step, alt);
+      if (n > 0 && (!best || (!q.chips && n > best.count))) {
+        best = {
+          changes: [{ questionId: q.id, answerId: r.answerId, label: r.label, short: q.short ?? q.id }],
+          sentence: `${r.label} and ${describe(n, alt)}.`,
+          count: n,
+        };
+        fromLabels.set(q.id, r.from);
+      }
+    }
+    if (best) singles.push(best);
+  }
+  // Relax the finest-grained answers first (later questions refine earlier ones), budget always last.
+  const pos = (f: Fix) => Math.min(...f.changes.map((c) => step.questions.findIndex((q) => q.id === c.questionId)));
+  const order = (a: Fix, b: Fix) =>
+    Number(a.changes.some((c) => isBudget(c.questionId))) - Number(b.changes.some((c) => isBudget(c.questionId))) ||
+    pos(b) - pos(a) ||
+    b.count - a.count;
+
+  let fixes = singles.sort(order);
+  if (!fixes.length) {
+    // No single change works: try pairs of changes.
+    const pairs: Fix[] = [];
+    for (let i = 0; i < qs.length; i++) {
+      for (let k = i + 1; k < qs.length; k++) {
+        for (const r1 of relaxationsFor(step, qs[i], ctx)) {
+          for (const r2 of relaxationsFor(step, qs[k], ctx)) {
+            const alt = ctx.with(qs[i].id, r1.answerId).with(qs[k].id, r2.answerId);
+            const n = optionCount(step, alt);
+            if (n > 0) {
+              pairs.push({
+                changes: [
+                  { questionId: qs[i].id, answerId: r1.answerId, label: r1.label, short: qs[i].short ?? qs[i].id },
+                  { questionId: qs[k].id, answerId: r2.answerId, label: r2.label, short: qs[k].short ?? qs[k].id },
+                ],
+                sentence: `${r1.label}, ${r2.label.charAt(0).toLowerCase()}${r2.label.slice(1)}, and ${describe(n, alt)}.`,
+                count: n,
+              });
+              fromLabels.set(qs[i].id, r1.from);
+              fromLabels.set(qs[k].id, r2.from);
+            }
+          }
+        }
+      }
+    }
+    fixes = pairs.sort(order);
+  }
+  if (!fixes.length) {
+    // Still nothing: relax every answer to its most open option, then put back each change that isn't
+    // needed. Always ends with a working (and close to minimal) set of changes.
+    let changes = qs
+      .map((q) => {
+        const r = relaxationsFor(step, q, ctx);
+        const open = r.find((x) => RELAXED.has(x.answerId)) ?? r.at(-1);
+        return open ? { q, r: open } : null;
+      })
+      .filter((x) => x !== null);
+    const apply = (cs: typeof changes) => cs.reduce((c, x) => c.with(x.q.id, x.r.answerId), ctx);
+    if (optionCount(step, apply(changes)) > 0) {
+      for (const x of [...changes]) {
+        const without = changes.filter((y) => y !== x);
+        if (optionCount(step, apply(without)) > 0) changes = without;
+      }
+      const alt = apply(changes);
+      const n = optionCount(step, alt);
+      const labels = changes.map((x, i) => (i === 0 ? x.r.label : x.r.label.charAt(0).toLowerCase() + x.r.label.slice(1)));
+      for (const x of changes) fromLabels.set(x.q.id, x.r.from);
+      fixes = [
+        {
+          changes: changes.map((x) => ({ questionId: x.q.id, answerId: x.r.answerId, label: x.r.label, short: x.q.short ?? x.q.id })),
+          sentence: `${labels.slice(0, -1).join(", ")}${labels.length > 1 ? ", and " : ""}${labels.at(-1)}: then ${describe(n, alt)}.`,
+          count: n,
+        },
+      ];
+    }
+  }
+  fixes = fixes.slice(0, max);
+  const qIndex = (qid: string) => step.questions.findIndex((q) => q.id === qid);
+  const blocking = [...new Set(fixes.flatMap((f) => f.changes.map((c) => c.questionId)))].sort((a, b) => qIndex(a) - qIndex(b));
+  const names = blocking.map((qid) => fromLabels.get(qid)).filter(Boolean);
+  return {
+    headline: names.length ? `${names.join(" + ")} matches nothing we track.` : "Nothing we track matches all of your answers.",
+    fixes,
+  };
+}

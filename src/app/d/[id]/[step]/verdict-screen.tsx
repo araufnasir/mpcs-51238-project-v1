@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { choose, setPrice } from "@/app/d/actions";
+import { choose, relax, setPrice } from "@/app/d/actions";
 import { Disclosure } from "@/components/disclosure";
 import { OverrideChoices, overrideNote } from "@/components/override-choices";
 import { Sources } from "@/components/sources";
@@ -7,10 +7,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { UsingNote } from "@/components/using-note";
 import { carChain } from "@/content/car/chain";
 import type { Fact } from "@/content/types";
-import { carried, factsById, makeCtx, stepQuestions, type Verdict } from "@/lib/engine/engine";
+import { carried, factsById, makeCtx, stepQuestions, type Blocked, type Verdict } from "@/lib/engine/engine";
 import { usd } from "@/lib/engine/math";
 import type { Journey, StepSpec } from "@/lib/engine/types";
-import { btn, eyebrow, h1, input, page } from "@/lib/ui";
+import { btn, card, eyebrow, h1, input, page } from "@/lib/ui";
 
 /**
  * The verdict, calm by default: the recommendation, one sentence, the confidence tag and one button.
@@ -238,17 +238,20 @@ export function VerdictScreen({
   );
 }
 
-/** When the answers leave fewer than two options (e.g. nothing fits the budget): say so plainly. */
+/**
+ * No match: name the answers in the way and give each fix its own way out. "Relax this and see" applies
+ * the change and keeps everything else; "Change ..." opens that exact question with the answer selected.
+ */
 export function NothingFits({
   id,
   step,
   message,
-  firstQuestion,
+  blocked,
 }: {
   id: string;
   step: StepSpec;
-  message: string;
-  firstQuestion?: string;
+  message?: string;
+  blocked: Blocked | null;
 }) {
   return (
     <div className={page}>
@@ -256,13 +259,32 @@ export function NothingFits({
         ← Roadmap
       </Link>
       <p className={`${eyebrow} mt-10`}>Step {step.n} · {step.short}</p>
-      <h1 className={`${h1} mt-2`}>Nothing fits yet.</h1>
-      <p className="mt-3 text-lg leading-relaxed text-muted">{message}</p>
-      {firstQuestion ? (
-        <Link href={`/d/${id}/${step.id}?q=${firstQuestion}`} className={`${btn.primary} mt-8`}>
-          Change my answers
-        </Link>
-      ) : null}
+      <h1 className={`${h1} mt-2`}>{blocked?.headline ?? "Nothing fits yet."}</h1>
+      {!blocked?.fixes.length && message ? <p className="mt-3 text-lg leading-relaxed text-muted">{message}</p> : null}
+      <ul className="mt-8 space-y-4" data-blockers>
+        {blocked?.fixes.map((f, i) => (
+          <li key={f.sentence} className={card}>
+            <p className="text-lg leading-relaxed">{f.sentence}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <form action={relax}>
+                <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="step" value={step.id} />
+                {f.changes.map((c) => (
+                  <input key={c.questionId} type="hidden" name="change" value={`${c.questionId}=${c.answerId}`} />
+                ))}
+                <SubmitButton className={i === 0 ? btn.primary : btn.secondary} pendingText="Updating…">
+                  Relax this and see
+                </SubmitButton>
+              </form>
+              {f.changes.map((c) => (
+                <Link key={c.questionId} href={`/d/${id}/${step.id}?q=${c.questionId}`} className={btn.quiet}>
+                  Change {c.short}
+                </Link>
+              ))}
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

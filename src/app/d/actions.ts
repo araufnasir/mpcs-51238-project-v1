@@ -119,3 +119,26 @@ export async function setPrice(formData: FormData) {
   await save(id, { ...journey, prices });
   redirect(`/d/${id}/which`);
 }
+
+/**
+ * "Relax this and see": apply the answer changes from a no-match screen, keep every other answer
+ * and the rest of the journey, then go straight back to the step (it asks only newly relevant questions).
+ */
+export async function relax(formData: FormData) {
+  const id = String(formData.get("id"));
+  const stepId = String(formData.get("step"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const step = getStep(carChain, stepId);
+  const { journey } = await loadJourney(id);
+  if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
+  const changes = formData.getAll("change").map(String).slice(0, 7);
+  let next = journey;
+  for (const change of changes) {
+    const [qid, aid] = change.split("=");
+    const q = step.questions.find((x) => x.id === qid);
+    if (!q || !q.answers.some((a) => a.id === aid)) throw new Error("Bad request");
+    next = { ...next, answers: { ...next.answers, [qid]: aid } };
+  }
+  await save(id, next);
+  redirect(`/d/${id}/${step.id}`);
+}

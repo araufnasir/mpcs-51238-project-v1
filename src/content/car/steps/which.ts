@@ -76,6 +76,8 @@ export const VERSIONS: Version[] = MODELS.flatMap((x) => [
   ...(x.usedFact ? [{ id: `${x.id}-used`, model: x, used: true, name: `${x.name} (${x.usedYear}, used)` }] : []),
 ]);
 
+const PLURAL_BASE: Record<Body, string> = { sedan: "sedan", hatchback: "hatchback", suv: "SUV", truck: "truck", minivan: "minivan" };
+
 export const BUDGET_CAP: Record<string, number> = {
   under20: 20_000,
   "20to30": 30_000,
@@ -135,8 +137,6 @@ const NEEDS = [
   { id: "tow", label: "Towing or hauling" },
 ];
 
-const NEED_SHORT: Record<string, string> = { seats6: "6+ seats", awd: "AWD", tow: "towing" };
-
 export const PRIORITIES = [
   { id: "cost", label: "Lowest total cost" },
   { id: "reliability", label: "Reliability" },
@@ -149,11 +149,13 @@ export const PRIORITIES = [
 
 const UNSCORABLE = new Set(["comfort", "fun"]);
 
-/** Needs that apply: a chip hidden for the current body style (e.g. towing on a sedan) is ignored. */
+/**
+ * Needs always apply once chosen, even if a later body-style change would no longer offer that chip:
+ * a hard filter never disappears silently. If it then matches nothing, the fix says "Drop ...".
+ */
 function needs(ctx: Ctx): Set<string> {
   const a = ctx.answer("needs");
-  const hidden = hiddenNeeds(ctx);
-  return new Set(a === "none" ? [] : a.split("+").filter((c) => !hidden.includes(c)));
+  return new Set(a === "none" ? [] : a.split("+"));
 }
 
 /** Towing only for trucks and SUVs; seat count only where body styles differ in seats. */
@@ -199,24 +201,8 @@ export function shortlist(ctx: Ctx): { versions: Version[]; notice?: string; emp
   if (cond === "new" && ok.some((v) => v.used)) {
     return { versions: ok.filter((v) => v.used), notice: `No new car we track fits everything under ${usd(cap)}, so these are used ones that do.` };
   }
-  // Nothing fits: say which single answer is in the way, and what dropping it would give.
-  const relax: [string, Ctx][] = [
-    ["your budget", ctx.with("budget", "unsure")],
-    ...[...needs(ctx)].map((c) => [NEED_SHORT[c], ctx.with("needs", [...needs(ctx)].filter((x) => x !== c).join("+") || "none")] as [string, Ctx]),
-    ["the fuel type", ctx.with("fuel", "any")],
-    ["the body style", ctx.with("body", "any")],
-  ];
-  for (const [label, alt] of relax) {
-    const n = VERSIONS.filter((v) => passesFilters(v, alt) && fitsBudget(v, alt) && wantUsed(v)).length;
-    if (n > 0) {
-      const extra =
-        label === NEED_SHORT.awd
-          ? " On the cars we track, AWD on the base trim is standard only on a few SUVs; elsewhere it's a paid option."
-          : "";
-      return { versions: [], empty: `Nothing we track fits everything you asked for. Without ${label}, ${n} would.${extra}` };
-    }
-  }
-  return { versions: [], empty: `Nothing we track fits everything you asked for under ${usd(cap)}. Try changing a couple of answers.` };
+  // Nothing fits. The verdict screen shows which answers are in the way (engine `blockers`).
+  return { versions: [], empty: `Nothing we track fits everything you asked for under ${usd(cap)}.` };
 }
 
 // ---------- scoring ----------
@@ -236,9 +222,9 @@ const MAX_SHOWN = 6;
 /** Scores the whole shortlist, then keeps the best MAX_SHOWN so the verdict and "show my work" stay readable. */
 function model(ctx: Ctx): StepModel {
   const full = scoreAll(ctx, shortlist(ctx).versions);
-  if (full.options.length <= MAX_SHOWN) return full;
+  if (full.options.length <= MAX_SHOWN) return { ...full, count: full.options.length };
   const keep = new Set(rank(full).slice(0, MAX_SHOWN).map((r) => r.optionId));
-  return scoreAll(ctx, shortlist(ctx).versions.filter((v) => keep.has(v.id)), full.options.length);
+  return { ...scoreAll(ctx, shortlist(ctx).versions.filter((v) => keep.has(v.id)), full.options.length), count: full.options.length };
 }
 
 function scoreAll(ctx: Ctx, versions: Version[], outOf?: number): StepModel {
@@ -461,6 +447,7 @@ export const which: StepSpec = {
   questions: [
     {
       id: "budget",
+      short: "budget",
       prompt: "What's your budget, all in?",
       help: "We compare against listed prices before tax and fees, so leave some room.",
       answers: [
@@ -474,6 +461,7 @@ export const which: StepSpec = {
     },
     {
       id: "new-used",
+      short: "new or used",
       prompt: "New or used?",
       answers: [
         { id: "new", label: "New", ifText: "you wanted new" },
@@ -484,12 +472,14 @@ export const which: StepSpec = {
     },
     {
       id: "body",
+      short: "body style",
       prompt: "What kind of car?",
       answers: BODY_ANSWERS,
       defaultAnswer: "any",
     },
     {
       id: "fuel",
+      short: "fuel",
       prompt: "Gas, hybrid or electric?",
       help: "Electric only makes sense if you can charge at home.",
       answers: [
@@ -503,6 +493,7 @@ export const which: StepSpec = {
     },
     {
       id: "needs",
+      short: "needs",
       prompt: "Do you need any of these?",
       chips: {
         options: NEEDS,
@@ -514,6 +505,7 @@ export const which: StepSpec = {
     },
     {
       id: "priorities",
+      short: "priorities",
       prompt: "What matters most to you? Pick two.",
       help: "These two count most in the comparison.",
       chips: { options: PRIORITIES, pick: 2 },
@@ -523,6 +515,7 @@ export const which: StepSpec = {
     },
     {
       id: "miles",
+      short: "miles",
       prompt: "About how many miles a year would you drive?",
       help: "The typical US driver drives about 12,000.",
       answers: [
@@ -550,5 +543,10 @@ export const which: StepSpec = {
   },
   against,
   optionName: (id) => VERSIONS.find((v) => v.id === id)?.name,
+  describeCount: (n, ctx) => {
+    const body = ctx.answer("body") as Body | "any";
+    const noun = body === "any" ? "car" : PLURAL_BASE[body];
+    return `${n} ${noun}${n === 1 ? "" : "s"}`;
+  },
   research: { step: "which", facts: [...base.facts, ...specs.facts], dissent: base.dissent },
 };

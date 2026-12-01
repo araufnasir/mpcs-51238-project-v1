@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { carChain } from "@/content/car/chain";
-import { canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict, visibleAnswers } from "@/lib/engine/engine";
+import { blockers, canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict, visibleAnswers } from "@/lib/engine/engine";
 import { loadJourney } from "@/lib/journeys";
 import { QuestionScreen } from "./question-screen";
 import { NothingFits, VerdictScreen } from "./verdict-screen";
@@ -16,11 +16,12 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
   const ctx = makeCtx(carChain, journey);
   const asked = stepQuestions(step, ctx);
   // ?q=<id> re-asks a question (Back, or "change" on the verdict); otherwise the first unanswered one.
-  const requested = typeof sp.q === "string" ? asked.find((q) => q.id === sp.q) : undefined;
+  // A "Change ..." link always opens its question, even one the step would otherwise skip right now.
+  const requested = typeof sp.q === "string" ? step.questions.find((q) => q.id === sp.q) : undefined;
   const question = requested ?? nextQuestion(step, ctx);
 
   if (question) {
-    const index = asked.findIndex((q) => q.id === question.id);
+    const index = Math.max(0, asked.findIndex((q) => q.id === question.id));
     const prev = index > 0 ? asked[index - 1] : undefined;
     return (
       <QuestionScreen
@@ -40,7 +41,7 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
 
   const model = step.model(ctx);
   if (model.empty || model.options.length === 0) {
-    return <NothingFits id={id} step={step} message={model.empty ?? "Nothing fits these answers."} firstQuestion={asked[0]?.id} />;
+    return <NothingFits id={id} step={step} message={model.empty} blocked={blockers(step, ctx)} />;
   }
 
   return (

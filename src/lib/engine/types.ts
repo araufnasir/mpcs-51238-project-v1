@@ -24,6 +24,8 @@ export type AnswerSpec = {
 export type QuestionSpec = {
   id: string;
   prompt: string;
+  /** Short name for buttons, e.g. "body style" ("Change body style"). */
+  short?: string;
   help?: string;
   answers: AnswerSpec[];
   /** Used before the question is answered (for "show my work" and the content tests). Never shown as the user's answer. */
@@ -69,8 +71,10 @@ export type StepModel = {
   numbers: NumberLine[];
   /** Plain note shown with the verdict, e.g. why the shortlist changed (budget fallbacks). */
   notice?: string;
-  /** Set when fewer than two options are possible: shown instead of a verdict. */
+  /** Set when no option is possible: shown instead of a verdict. */
   empty?: string;
+  /** How many options matched before the list was trimmed for display. */
+  count?: number;
 };
 
 export type ChecklistItem = { text: string; factIds: string[] };
@@ -97,6 +101,8 @@ export type StepSpec = {
   conflict?(ctx: Ctx): string | undefined;
   /** A secondary way forward shown under the verdict, e.g. "Explore buying a car anyway" after "No car". */
   secondary?(leaderId: string): { label: string; optionId: string; next: StepId } | undefined;
+  /** "3 trucks", "1 car": how a result count reads for this step under these answers. */
+  describeCount?(n: number, ctx: Ctx): string;
   /** Name for any option id, even one not shown for the current answers. */
   optionName?(id: string): string | undefined;
   /** An earlier answer this step relies on, shown as "Using your Step n answer: X (change)". */
