@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { carChain } from "@/content/car/chain";
-import { canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict } from "@/lib/engine/engine";
+import { canOpen, getStep, makeCtx, nextQuestion, stepQuestions, verdict, visibleAnswers } from "@/lib/engine/engine";
 import { loadJourney } from "@/lib/journeys";
 import { QuestionScreen } from "./question-screen";
 import { NothingFits, VerdictScreen } from "./verdict-screen";
@@ -32,12 +32,14 @@ export default async function StepPage({ params, searchParams }: PageProps<"/d/[
         current={ctx.answered(question.id) ? ctx.answer(question.id) : undefined}
         backHref={prev ? `/d/${id}/${step.id}?q=${prev.id}` : `/d/${id}`}
         usingNote={step.usingNote?.(ctx)}
+        answers={visibleAnswers(question, ctx)}
+        chipOptions={question.chips?.options.filter((o) => !(question.chips?.hidden?.(ctx) ?? []).includes(o.id))}
       />
     );
   }
 
   const model = step.model(ctx);
-  if (model.empty || model.options.length < 2) {
+  if (model.empty || model.options.length === 0) {
     return <NothingFits id={id} step={step} message={model.empty ?? "Nothing fits these answers."} firstQuestion={asked[0]?.id} />;
   }
 

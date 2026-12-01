@@ -46,3 +46,19 @@ export function interestPaid(principal: number, aprPercent: number, months: numb
   }
   return interest;
 }
+
+/**
+ * Like amountsToRatings, but on a fixed spread: the best gets 5 and anything `span` (25%) worse or more
+ * gets 1, linearly in between. Used where options are close (e.g. cars in one budget), so a real 10% gap
+ * shows as a real difference instead of 4.5 vs 5.
+ */
+export function spreadRatings(values: Record<string, number>, lowerIsBetter = true, span = 0.25): Record<string, number> {
+  const nums = Object.values(values);
+  const best = lowerIsBetter ? Math.min(...nums) : Math.max(...nums);
+  const out: Record<string, number> = {};
+  for (const [id, v] of Object.entries(values)) {
+    const worse = best === 0 ? 0 : lowerIsBetter ? (v - best) / best : (best - v) / best;
+    out[id] = Math.round((5 - 4 * Math.min(1, Math.max(0, worse / span))) * 10) / 10;
+  }
+  return out;
+}

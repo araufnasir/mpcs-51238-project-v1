@@ -98,3 +98,28 @@ test("a finished journey has no current step and a single next action naming the
   const noCar = carChain.planNext(makeCtx(carChain, j({}, { whether: "nocar" })), () => undefined);
   assert.match(noCar, /car-free/);
 });
+
+test("saved journeys: new step 3 answers are accepted, old or malformed ones are dropped", () => {
+  const raw = {
+    chain: "car",
+    version: 2,
+    answers: {
+      kind: "room", // removed question
+      space: "space", // removed question
+      charging: "yes", // removed question
+      body: "suv",
+      needs: "awd+tow",
+      priorities: "cost+safety",
+      fuel: "rocket", // not an answer
+      miles: "low",
+    },
+    choices: { whether: "buy", which: "rav4" }, // "buy" was removed from step 1
+    prices: {},
+  };
+  const clean = sanitizeJourney(carChain, raw);
+  assert.deepEqual(clean.answers, { body: "suv", needs: "awd+tow", priorities: "cost+safety", miles: "low" });
+  assert.deepEqual(clean.choices, { which: "rav4" });
+  // Chip order is canonical: a reordered or three-pick priority answer isn't valid.
+  assert.deepEqual(sanitizeJourney(carChain, { ...raw, answers: { priorities: "safety+cost" } }).answers, {});
+  assert.deepEqual(sanitizeJourney(carChain, { ...raw, answers: { priorities: "cost+safety+space" } }).answers, {});
+});

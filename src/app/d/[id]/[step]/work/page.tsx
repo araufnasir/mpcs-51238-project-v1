@@ -20,7 +20,7 @@ export default async function WorkPage({ params }: PageProps<"/d/[id]/[step]/wor
   if (nextQuestion(step, ctx)) redirect(`/d/${id}/${step.id}`);
 
   const m = step.model(ctx);
-  if (m.empty || m.options.length < 2) redirect(`/d/${id}/${step.id}`);
+  if (m.empty || m.options.length === 0) redirect(`/d/${id}/${step.id}`);
   const v = verdict(carChain, step, journey);
   const { model } = v;
   const facts = factsById(carChain, citedFactIds(step, ctx));

@@ -4,6 +4,7 @@
 import { CLOSE_CALL_POINTS, compare } from "../compare.ts";
 import type { Fact } from "../../content/types.ts";
 import type {
+  AnswerSpec,
   Chain,
   Ctx,
   Journey,
@@ -45,6 +46,7 @@ export function makeCtx(chain: Chain, journey: Journey): Ctx {
     choice: (step: StepId) =>
       Object.hasOwn(journey.choices, step) ? journey.choices[step] : undefined,
     price: (id) => (Object.hasOwn(journey.prices, id) ? journey.prices[id] : undefined),
+    with: (qid, aid) => makeCtx(chain, { ...journey, answers: { ...journey.answers, [qid]: aid } }),
   };
 }
 
@@ -154,7 +156,42 @@ export function rank(model: StepModel): Ranked[] {
 
 export function leaderOf(step: StepSpec, ctx: Ctx): string {
   const m = step.model(ctx);
-  return m.options.length < 2 ? "" : rank(m)[0].optionId;
+  return m.options.length === 0 ? "" : rank(m)[0].optionId;
+}
+
+/** Answers allowed now for a question (pick-several questions hide some chips in some contexts). */
+export function visibleAnswers(q: QuestionSpec, ctx: Ctx) {
+  const hidden = q.chips?.hidden?.(ctx) ?? [];
+  return q.answers.filter((a) => a.id === "none" || !a.id.split("+").some((c) => hidden.includes(c)));
+}
+
+/** True if some allowed answer to this question would change the step's leader, given the other answers. */
+export function canChange(step: StepSpec, qid: string, ctx: Ctx): boolean {
+  const q = step.questions.find((x) => x.id === qid);
+  if (!q) return false;
+  const leaders = new Set(visibleAnswers(q, ctx).map((a) => leaderOf(step, ctx.with(qid, a.id))));
+  return leaders.size > 1;
+}
+
+/** Every combination of chip ids (sorted in chip order), as answers. pick = exact count, else any subset incl. "none". */
+export function chipAnswers(
+  options: { id: string; label: string }[],
+  pick: number | undefined,
+  ifText: (labels: string[]) => string,
+): AnswerSpec[] {
+  const out: AnswerSpec[] = [];
+  const n = options.length;
+  for (let mask = 0; mask < 1 << n; mask++) {
+    const chosen = options.filter((_, i) => mask & (1 << i));
+    if (pick !== undefined && chosen.length !== pick) continue;
+    const labels = chosen.map((o) => o.label);
+    out.push({
+      id: chosen.length ? chosen.map((o) => o.id).join("+") : "none",
+      label: chosen.length ? labels.join(" + ") : "None of these",
+      ifText: ifText(labels),
+    });
+  }
+  return out;
 }
 
 /** Same journey with one answer changed. */
@@ -188,8 +225,10 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
   const ctx = makeCtx(chain, journey);
   const model = step.model(ctx);
   const ranked = rank(model);
-  const [leader, runnerUp] = ranked;
-  const margin = leader.percent - runnerUp.percent;
+  const leader = ranked[0];
+  const only = ranked.length === 1;
+  const runnerUp = ranked[1] ?? leader;
+  const margin = only ? 100 : leader.percent - runnerUp.percent;
 
   // Arguments: where the leader beats the runner-up most, weighted by what the user said matters.
   const L = model.cells[leader.optionId];
@@ -197,7 +236,12 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
   const byEdge = [...model.criteria]
     .map((c) => ({ c, edge: c.weight * (L[c.id].rating - R[c.id].rating), own: c.weight * L[c.id].rating }))
     .sort((a, b) => b.edge - a.edge || b.own - a.own);
-  const picked = byEdge.filter((x) => x.edge > 0).slice(0, 2);
+  // Lead with what the person said matters most (weight 4+) wherever the leader is at least as good there,
+  // then the biggest weighted edges.
+  const priority = byEdge
+    .filter((x) => x.c.weight >= 4 && L[x.c.id].rating >= R[x.c.id].rating && (only || x.edge > 0 || L[x.c.id].rating >= 4))
+    .sort((a, b) => b.c.weight - a.c.weight);
+  const picked = [...priority, ...byEdge.filter((x) => x.edge > 0 && !priority.includes(x))].slice(0, 2);
   // Fill to two only with real strengths (4+ of 5), never with a weakness.
   for (const x of [...byEdge].sort((a, b) => b.own - a.own)) {
     if (picked.length >= 2) break;
@@ -215,8 +259,9 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
   const counter = {
     text: against.text,
     facts: factsById(chain, against.factIds),
-    whyItLoses:
-      margin > CLOSE_CALL_POINTS
+    whyItLoses: only
+      ? "It's the only car we track that fits everything you need."
+      : margin > CLOSE_CALL_POINTS
         ? `It still leads ${runnerUp.name} by ${points(margin)}, mostly on ${top}.`
         : margin === 0
           ? `It ties ${runnerUp.name} on points and edges ahead on ${top}.`
@@ -234,7 +279,7 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     arguments: args,
     counter,
     flip: findFlip(chain, step, journey, leader.optionId, model),
-    priceFlip: findPriceFlip(chain, step, journey, leader.optionId, runnerUp),
+    priceFlip: only ? null : findPriceFlip(chain, step, journey, leader.optionId, runnerUp),
     numbers: model.numbers,
     model,
   };
@@ -255,11 +300,11 @@ export function findFlip(
     const q = questions.get(qid);
     if (!q) continue;
     const current = ctx.answer(qid);
-    for (const a of q.answers) {
+    for (const a of visibleAnswers(q, ctx)) {
       if (a.id === current) continue;
       const alt = makeCtx(chain, withAnswer(journey, qid, a.id));
       const altModel = step.model(alt);
-      if (altModel.options.length < 2) continue;
+      if (altModel.options.length === 0) continue;
       const altLeader = rank(altModel)[0].optionId;
       if (altLeader !== leaderId) {
         const name = altModel.options.find((o) => o.id === altLeader)?.name ?? model.options.find((o) => o.id === altLeader)?.name ?? altLeader;

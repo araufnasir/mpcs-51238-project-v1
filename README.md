@@ -9,7 +9,7 @@ A decisive advisor for big decisions, starting with one, done end to end: **gett
 2. **Roadmap:** five steps, each marked done, up now, or not needed (e.g. "no car" ends the chain).
    - **Whether:** get a car, or go without one (transit, rideshare or car-share)
    - **When:** now, within ~3 months, or wait
-   - **Which:** models within your budget, new or about 3 years old
+   - **Which:** 22 models across sedans, hatchbacks, SUVs, trucks and minivans, new or about 3 years old, filtered by your needs and budget and ranked by your top two priorities
    - **Pay:** buy with cash, buy with a loan, or lease
    - **Buy:** dealer, online, or private seller, plus your checklist
 3. **Questions:** 2–4 per step, one per screen, one tap each, with no scores shown. Each is asked where it's first needed and carried forward: Step 3's mileage and new-vs-used feed Steps 4 and 5, and Step 4's choice shapes Step 5's checklist.

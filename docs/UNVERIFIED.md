@@ -53,6 +53,27 @@ Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed*
 - **Used running costs**
   - No credible source was found for maintenance on older cars, so used cars use AAA's new-car insurance and maintenance averages. The app says to treat used totals as a floor (AAA: budget more for an older car).
 
+### Step 3: model specs (`research/specs-*.ts`, 22 models)
+
+- **Failed, so not used** (they stay in their files with notes):
+  - `tacoma-payload` and `tacoma-tow`: KBB gives them for the 4WD XtraCab, but we price the RWD one.
+  - `forester-tow`: the page gives 3,500 lbs without saying which trim.
+  - `pilot-iihs`: IIHS's 2026 list doesn't include the Pilot, but its Pilot page shows a Top Safety Pick badge linked to 2025 criteria.
+- **Gaps** (the criterion isn't scored whenever one of these cars is on the shortlist, and the verdict says so):
+  - **Cargo behind the rear seats:** RAV4, CX-5, Forester, Equinox EV, Ioniq 5, Model Y. Only seats-folded totals could be fetched.
+  - **RepairPal reliability:** Model 3, Model Y, Equinox EV, Ioniq 5, Telluride, Maverick, Carnival. RepairPal has no model rating for these.
+  - **F-150 seats:** not stated on any fetched page, so it never passes the 6+ seats filter.
+  - **AAA upkeep for minivans:** AAA has no minivan category, so minivan 5-year cost is price plus fuel only.
+- **Rules applied, so you can check them:**
+  - Every spec describes the base trim we price.
+  - AWD counts only if that base trim has it. That leaves four: RAV4 Hybrid, CX-5, Forester, Equinox EV. Elsewhere it's a paid option, which the claims name.
+  - IIHS 0 means "not on the 2026 Top Safety Pick list", not a failed test.
+- **Weaker sources:** many specs come from KBB, Cars.com or dealer pages quoting the maker, because maker sites returned 403. The claims name the source.
+  - **Prices that disagree:** Prius (Cars.com contradicts itself), Tacoma (two dealer figures), Odyssey, Sienna and Carnival (destination fees). Each disagreement is in the fact's checkNote.
+  - **Model Y:** the price is from a third-party site (Jul 2026).
+  - **Maverick:** the base hybrid is confirmed by two sources, contradicted by one.
+- **Used cars** use the current model's EPA rating and RepairPal and IIHS data, so treat them as approximate.
+
 ### Step 4: Pay
 
 - **KBB depreciation curve** (`dep-pct-year-1` to `-5`)

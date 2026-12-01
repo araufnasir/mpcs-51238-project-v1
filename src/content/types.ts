@@ -16,7 +16,10 @@ export type Unit =
   | "miles/year"
   | "minutes"
   | "months"
-  | "count";
+  | "count"
+  | "cu-ft"
+  | "lbs"
+  | "rating";
 
 export type FactStatus =
   | "unverified" // written by a researcher, not yet re-checked

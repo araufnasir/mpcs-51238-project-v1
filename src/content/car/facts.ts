@@ -6,8 +6,9 @@ import { research as when } from "./research/when.ts";
 import { research as which } from "./research/which.ts";
 import { research as pay } from "./research/pay.ts";
 import { research as buy } from "./research/buy.ts";
+import { specs } from "./research/specs.ts";
 
-const all = new Map([whether, when, which, pay, buy].flatMap((r) => r.facts.map((f) => [f.id, f] as const)));
+const all = new Map([whether, when, which, pay, buy, specs].flatMap((r) => r.facts.map((f) => [f.id, f] as const)));
 
 export function fact(id: string): number {
   const f = all.get(id);

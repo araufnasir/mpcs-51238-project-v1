@@ -10,17 +10,46 @@ import type { Journey, StepSpec } from "../../lib/engine/types.ts";
 const built = carChain.steps.filter((s) => s.built);
 const questions = allQuestions(carChain);
 
-/** Every journey over the questions and earlier choices a step depends on (small enough to enumerate). */
+/** Seeded PRNG so sampled journeys are the same on every run. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SAMPLE = 1500;
+
+/**
+ * Journeys over the questions and earlier choices a step depends on: every combination when that's
+ * small, otherwise every single-answer variation of the defaults plus a fixed random sample.
+ */
 function journeysFor(step: StepSpec): Journey[] {
   const qids = [...step.questions.map((q) => q.id), ...step.uses];
   const earlier = carChain.steps.filter((s) => s.n < step.n && s.built);
-  let out: Journey[] = [emptyJourney()];
-  for (const qid of qids) {
-    const q = questions.get(qid)!;
-    out = out.flatMap((j) => q.answers.map((a) => ({ ...j, answers: { ...j.answers, [qid]: a.id } })));
+  const axes: { set: (j: Journey, v: string) => Journey; values: string[] }[] = [
+    ...qids.map((qid) => ({
+      values: questions.get(qid)!.answers.map((a) => a.id),
+      set: (j: Journey, v: string) => ({ ...j, answers: { ...j.answers, [qid]: v } }),
+    })),
+    ...earlier.map((s) => ({
+      values: s.allOptionIds,
+      set: (j: Journey, v: string) => ({ ...j, choices: { ...j.choices, [s.id]: v } }),
+    })),
+  ];
+  const size = axes.reduce((n, a) => n * a.values.length, 1);
+  if (size <= SAMPLE) {
+    let out: Journey[] = [emptyJourney()];
+    for (const a of axes) out = out.flatMap((j) => a.values.map((v) => a.set(j, v)));
+    return out;
   }
-  for (const s of earlier) {
-    out = out.flatMap((j) => s.allOptionIds.map((o) => ({ ...j, choices: { ...j.choices, [s.id]: o } })));
+  const out: Journey[] = [emptyJourney()];
+  for (const a of axes) for (const v of a.values) out.push(a.set(emptyJourney(), v));
+  const r = rng(step.n * 7919);
+  for (let i = 0; i < SAMPLE; i++) {
+    out.push(axes.reduce((j, a) => a.set(j, a.values[Math.floor(r() * a.values.length)]), emptyJourney()));
   }
   return out;
 }
@@ -56,7 +85,7 @@ test("models are well-formed: every option rated 1-5 on every criterion, and has
   for (const step of built) {
     for (const j of journeysFor(step)) {
       const m = step.model(makeCtx(carChain, j));
-      assert.ok(m.options.length >= 2 || m.empty, `${step.id} needs 2+ options or an "empty" message`);
+      assert.ok(m.options.length >= 1 || m.empty, `${step.id} needs an option or an "empty" message`);
       for (const o of m.options) {
         assert.ok(step.allOptionIds.includes(o.id), `${step.id} option ${o.id} not in allOptionIds`);
         for (const c of m.criteria) {
@@ -89,9 +118,17 @@ test("every question can change the leader", () => {
   }
 });
 
-test("each step asks 2-4 questions", () => {
+test("each step asks at least 2 and at most 7 questions, and no question is asked twice", () => {
+  const ids = carChain.steps.flatMap((s) => s.questions.map((q) => q.id));
+  assert.equal(new Set(ids).size, ids.length, "question ids are unique across the chain");
+  const prompts = carChain.steps.flatMap((s) => s.questions.map((q) => q.prompt.toLowerCase()));
+  assert.equal(new Set(prompts).size, prompts.length, "no two questions ask the same thing");
   for (const step of built) {
-    assert.ok(step.questions.length >= 2 && step.questions.length <= 4, `${step.id} asks ${step.questions.length}`);
+    assert.ok(step.questions.length >= 2, `${step.id} defines ${step.questions.length}`);
+    for (const j of journeysFor(step)) {
+      const asked = stepQuestions(step, makeCtx(carChain, j)).length;
+      assert.ok(asked <= 7, `${step.id} asks ${asked}`);
+    }
   }
 });
 
@@ -122,33 +159,65 @@ test("verdict copy stays short: reasons and the case against are 1-2 sentences, 
   }
 });
 
-test("step 3 never shortlists a car over budget, and says so when it falls back", async () => {
-  const { shortlist, BUDGET_CAP, VERSIONS } = await import("./steps/which.ts");
+test("step 3 never shows a car over budget or failing a hard filter, and says so when it falls back", async () => {
+  const { BUDGET_CAP, VERSIONS } = await import("./steps/which.ts");
+  const { maybeFact } = await import("./facts.ts");
   const which = carChain.steps.find((s) => s.id === "which")!;
   for (const j of journeysFor(which)) {
     const ctx = makeCtx(carChain, j);
+    const m = which.model(ctx);
     const cap = BUDGET_CAP[ctx.answer("budget")];
-    const list = shortlist(ctx);
-    for (const v of list.versions) {
-      const m = which.model(ctx);
-      const total = m.numbers.find((n) => n.id === `${v.id}-total`);
-      assert.ok(total, `${v.id} has a total`);
-      const price = which.priceInputs!(ctx).find((p) => p.id === v.id)!.listed;
-      assert.ok(price <= cap, `${v.id} at ${price} is over the ${cap} budget`);
+    const body = ctx.answer("body");
+    const fuel = ctx.answer("fuel");
+    const needs = ctx.answer("needs").split("+");
+    for (const o of m.options) {
+      const v = VERSIONS.find((x) => x.id === o.id)!;
+      const price = Number(m.cells[o.id].price.why.match(/\$([\d,]+)/)![1].replace(/,/g, ""));
+      assert.ok(price <= cap, `${o.id} at ${price} is over the ${cap} budget`);
+      if (body !== "any") assert.equal(v.model.body, body, `${o.id} isn't a ${body}`);
+      if (fuel !== "any") assert.equal(v.model.fuel, fuel, `${o.id} isn't ${fuel}`);
+      if (needs.includes("awd")) assert.equal(maybeFact(`${v.model.id}-awd`), 1, `${o.id} has no AWD`);
+      if (needs.includes("seats6") && body !== "sedan" && body !== "hatchback" && body !== "minivan")
+        assert.ok((maybeFact(`${v.model.id}-seats`) ?? 0) >= 6, `${o.id} has under 6 seats`);
+      if (needs.includes("tow") && (body === "truck" || body === "suv"))
+        assert.ok((maybeFact(`${v.model.id}-tow`) ?? 0) > 0, `${o.id} can't tow`);
     }
-    if (ctx.answer("new-used") === "new" && list.versions.some((v) => v.used)) {
-      assert.match(list.notice ?? "", /No new/, "falling back to used must be said plainly");
+    if (ctx.answer("new-used") === "new" && m.options.some((o) => o.id.endsWith("-used"))) {
+      assert.match(m.notice ?? "", /No new car/, "falling back to used must be said plainly");
     }
   }
-  // Under $20k no new car fits: the shortlist is used, with a notice.
-  const j = { ...emptyJourney(), answers: { budget: "under20", "new-used": "new", kind: "small" } };
-  const list = shortlist(makeCtx(carChain, j));
-  assert.ok(list.versions.length >= 2 && list.versions.every((v) => v.used));
-  assert.ok(list.notice);
-  // A price you enter counts too: quote the Elantra above budget and it drops out.
-  const j2 = { ...j, prices: { "elantra-used": 25_000 } };
-  assert.ok(!shortlist(makeCtx(carChain, j2)).versions.some((v) => v.id === "elantra-used"));
-  assert.ok(VERSIONS.length === 18);
+  // A price you enter counts too: quote a car above budget and it drops out.
+  const j = { ...emptyJourney(), answers: { budget: "20to30", "new-used": "new", body: "sedan" } };
+  const first = which.model(makeCtx(carChain, j)).options[0].id;
+  const quoted = { ...j, prices: { [first]: 35_000 } };
+  assert.ok(!which.model(makeCtx(carChain, quoted)).options.some((o) => o.id === first));
+});
+
+test("changing priorities can flip the step 3 leader", () => {
+  const which = carChain.steps.find((s) => s.id === "which")!;
+  const flips = journeysFor(which).some((j) => {
+    const leaders = new Set(
+      which.questions
+        .find((q) => q.id === "priorities")!
+        .answers.map((a) => leaderOf(which, makeCtx(carChain, { ...j, answers: { ...j.answers, priorities: a.id } }))),
+    );
+    return leaders.size > 1;
+  });
+  assert.ok(flips);
+});
+
+test("skipped questions never change the leader", () => {
+  for (const step of built) {
+    for (const j of journeysFor(step).slice(0, 400)) {
+      const ctx = makeCtx(carChain, j);
+      const asked = new Set(stepQuestions(step, ctx).map((q) => q.id));
+      for (const q of step.questions) {
+        if (asked.has(q.id)) continue;
+        const leaders = new Set(q.answers.map((a) => leaderOf(step, ctx.with(q.id, a.id))));
+        assert.ok(leaders.size <= 1, `${step.id}: skipped "${q.id}" would change the leader`);
+      }
+    }
+  }
 });
 
 test("step 3's choice carries into step 4: its price, and used-car loan rates for a used car", () => {

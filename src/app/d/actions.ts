@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { carChain } from "@/content/car/chain";
-import { canOpen, emptyJourney, getStep, makeCtx, stepQuestions } from "@/lib/engine/engine";
+import { canOpen, emptyJourney, getStep, makeCtx, stepQuestions, visibleAnswers } from "@/lib/engine/engine";
 import { sanitizeJourney } from "@/lib/engine/journey";
 import type { Journey } from "@/lib/engine/types";
 import { isUuid } from "@/lib/decision-data";
@@ -69,7 +69,7 @@ export async function answer(formData: FormData) {
   if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
   const ctx = makeCtx(carChain, journey);
   const q = stepQuestions(step, ctx).find((x) => x.id === qid);
-  if (!q || !q.answers.some((a) => a.id === aid)) throw new Error("Bad request");
+  if (!q || !visibleAnswers(q, ctx).some((a) => a.id === aid)) throw new Error("Bad request");
   await save(id, { ...journey, answers: { ...journey.answers, [qid]: aid } });
   redirect(`/d/${id}/${step.id}`);
 }

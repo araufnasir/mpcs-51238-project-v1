@@ -28,8 +28,13 @@ export type QuestionSpec = {
   answers: AnswerSpec[];
   /** Used before the question is answered (for "show my work" and the content tests). Never shown as the user's answer. */
   defaultAnswer: string;
-  /** Ask only when this returns true (e.g. depends on an earlier choice). */
+  /** Ask only when this returns true (e.g. depends on an earlier choice, or no answer could change the result). */
   askIf?: (ctx: Ctx) => boolean;
+  /**
+   * Pick-several question: one screen of chips. The stored answer is the chosen chip ids, sorted in chip
+   * order and joined with "+", or "none". `answers` must list every allowed combination (see chipAnswers).
+   */
+  chips?: { options: { id: string; label: string }[]; pick?: number; hidden?: (ctx: Ctx) => string[] };
 };
 
 /** Read-only view of a journey that step code uses. Unanswered questions return their default. */
@@ -38,6 +43,8 @@ export type Ctx = {
   answered(questionId: string): boolean;
   choice(step: StepId): string | undefined;
   price(modelId: string): number | undefined;
+  /** The same view with one answer changed (used to test whether a question can matter). */
+  with(questionId: string, answerId: string): Ctx;
 };
 
 export type Cell = {
