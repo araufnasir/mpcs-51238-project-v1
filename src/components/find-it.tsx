@@ -29,7 +29,7 @@ export function FindIt({
             <a href={l.href} target="_blank" rel="noopener noreferrer" className="font-medium underline decoration-line underline-offset-4 hover:text-accent">
               {l.label} ↗
             </a>
-            {l.hint ? <span className="text-muted"> · {l.hint}</span> : null}
+            {l.hint ? <span className="text-muted">{l.kind === "search" ? ", " : " · "}{l.hint}</span> : null}
           </li>
         ))}
       </ul>

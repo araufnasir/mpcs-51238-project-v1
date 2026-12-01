@@ -44,3 +44,149 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- Motion ----------
+ * CSS only. Every animation plays once and ends within 600 ms (delay + duration), and animates only
+ * opacity, transform, stroke offset, visibility or counters, so nothing shifts layout. All of it lives
+ * in the no-preference block below, and the reduce block switches everything off.
+ */
+@property --ww-k {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --ww-r {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+@counter-style ww-pad3 {
+  system: extends decimal;
+  pad: 3 "0";
+}
+
+/* Count-up: the real figure is always in the HTML. While counting, it is hidden (keeping its width) and a
+   counter overlay counts up to the same value in the same cell; then the overlay goes and the figure shows. */
+.ww-count {
+  display: inline-grid;
+  font-variant-numeric: tabular-nums;
+}
+.ww-count > span,
+.ww-count::after {
+  grid-area: 1 / 1;
+}
+.ww-count::after {
+  content: "";
+  visibility: hidden;
+}
+
+@keyframes ww-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes ww-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ww-scale {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes ww-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@keyframes ww-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ww-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes ww-hide {
+  from,
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes ww-count {
+  from {
+    --ww-k: 0;
+    --ww-r: 0;
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ww-rise {
+    animation: ww-rise 340ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--ww-i, 0) * 60ms);
+  }
+  .ww-fade {
+    animation: ww-fade 340ms ease-out both;
+  }
+  .ww-scale {
+    animation: ww-scale 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: 240ms;
+  }
+  .ww-slide {
+    animation: ww-slide 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .ww-grow {
+    transform-origin: left center;
+    animation: ww-grow 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .ww-draw {
+    stroke-dasharray: 1;
+    animation: ww-draw 420ms ease-out both;
+    animation-delay: 120ms;
+  }
+  .ww-count > span {
+    animation: ww-hide 480ms step-end;
+  }
+  .ww-count::after {
+    counter-reset: ww-k var(--ww-k) ww-r var(--ww-r);
+    content: "$" counter(ww-k) "," counter(ww-r, ww-pad3) / "";
+    animation: ww-count 480ms ease-out;
+  }
+  .ww-count-small::after {
+    content: "$" counter(ww-r) / "";
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ww-rise,
+  .ww-fade,
+  .ww-scale,
+  .ww-slide,
+  .ww-grow,
+  .ww-draw,
+  .ww-count > span,
+  .ww-count::after {
+    animation: none !important;
+  }
+  .ww-count::after {
+    content: "" !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

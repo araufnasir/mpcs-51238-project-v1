@@ -1,7 +1,7 @@
 // The landing page body. Written with createElement (no JSX) so tests can render it and check that
 // every clickable element starts a working journey. Server actions and the submit button are passed in.
 
-import { createElement as h, type ComponentType, type ReactNode } from "react";
+import { createElement as h, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import {
   CHIPS,
   COMING_NEXT,
@@ -17,6 +17,9 @@ import { btn, eyebrow, h1, input } from "../lib/ui.ts";
 
 type Action = (formData: FormData) => void | Promise<void>;
 type Submit = ComponentType<{ className: string; pendingText?: string; children: ReactNode }>;
+
+/** Staggered rise on load (CSS only; off under reduced motion). */
+const rise = (i: number) => ({ className: "ww-rise", style: { "--ww-i": i } as CSSProperties });
 
 const chip =
   "rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-ink/30 hover:text-ink";
@@ -37,14 +40,13 @@ export function Landing({
   return h(
     "div",
     { className: "mx-auto w-full max-w-3xl px-5 py-10 sm:py-16" },
-    h("p", { className: eyebrow }, "Which Way"),
-    h("h1", { className: `${h1} mt-3` }, HEADLINE),
-    h("p", { className: "mt-4 max-w-2xl text-lg leading-relaxed text-muted" }, INTRO),
+    h("div", rise(0), h("p", { className: eyebrow }, "Which Way"), h("h1", { className: `${h1} mt-3` }, HEADLINE)),
+    h("p", { ...rise(1), className: "ww-rise mt-4 max-w-2xl text-lg leading-relaxed text-muted" }, INTRO),
 
     // One Start button. The box is optional: it titles the journey, and tells you if a topic isn't covered.
     h(
       "form",
-      { action: lineAction, className: "mt-8 flex flex-col gap-3 sm:flex-row", "data-start": "line" },
+      { action: lineAction, ...rise(2), className: "ww-rise mt-8 flex flex-col gap-3 sm:flex-row", "data-start": "line" },
       h("label", { htmlFor: "line", className: "sr-only" }, "What you're deciding, in one line (optional)"),
       h("input", {
         id: "line",
@@ -71,7 +73,7 @@ export function Landing({
         )
       : h(
           "div",
-          { className: "mt-4 flex flex-wrap gap-2" },
+          { ...rise(3), className: "ww-rise mt-4 flex flex-wrap gap-2" },
           ...CHIPS.map((c) =>
             h(
               "form",
@@ -84,7 +86,7 @@ export function Landing({
 
     h(
       "section",
-      { className: "mt-10 border-t border-line pt-6", "aria-labelledby": "steps" },
+      { ...rise(4), className: "ww-rise mt-10 border-t border-line pt-6", "aria-labelledby": "steps" },
       h("h2", { id: "steps", className: eyebrow }, "The five steps"),
       h(
         "ol",
