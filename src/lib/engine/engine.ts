@@ -1,0 +1,263 @@
+// Turns a step spec + a journey into questions to ask and a verdict.
+// Pure functions: no I/O, no model calls. Scoring is compare.ts.
+
+import { CLOSE_CALL_POINTS, compare } from "../compare.ts";
+import type { Fact } from "../../content/types.ts";
+import type {
+  Chain,
+  Ctx,
+  Journey,
+  NumberLine,
+  QuestionSpec,
+  StepId,
+  StepModel,
+  StepSpec,
+} from "./types.ts";
+
+export function emptyJourney(): Journey {
+  return { chain: "car", version: 2, answers: {}, choices: {}, prices: {} };
+}
+
+export function allQuestions(chain: Chain): Map<string, QuestionSpec> {
+  const map = new Map<string, QuestionSpec>();
+  for (const step of chain.steps) for (const q of step.questions) map.set(q.id, q);
+  return map;
+}
+
+/** Read-only context for step code. Unanswered (or unknown) answers fall back to the question's default. */
+export function makeCtx(chain: Chain, journey: Journey): Ctx {
+  const questions = allQuestions(chain);
+  const valid = (qid: string) => {
+    const q = questions.get(qid);
+    if (!q || !Object.hasOwn(journey.answers, qid)) return undefined;
+    const a = journey.answers[qid];
+    return q.answers.some((x) => x.id === a) ? a : undefined;
+  };
+  return {
+    answer(qid) {
+      const a = valid(qid);
+      if (a) return a;
+      const q = questions.get(qid);
+      if (!q) throw new Error(`Unknown question: ${qid}`);
+      return q.defaultAnswer;
+    },
+    answered: (qid) => valid(qid) !== undefined,
+    choice: (step: StepId) =>
+      Object.hasOwn(journey.choices, step) ? journey.choices[step] : undefined,
+    price: (id) => (Object.hasOwn(journey.prices, id) ? journey.prices[id] : undefined),
+  };
+}
+
+export function getStep(chain: Chain, id: string): StepSpec | undefined {
+  return chain.steps.find((s) => s.id === id);
+}
+
+/** Questions this step will ask, given earlier answers and choices (answered or not). */
+export function stepQuestions(step: StepSpec, ctx: Ctx): QuestionSpec[] {
+  return step.questions.filter((q) => !q.askIf || q.askIf(ctx));
+}
+
+export function nextQuestion(step: StepSpec, ctx: Ctx): QuestionSpec | undefined {
+  return stepQuestions(step, ctx).find((q) => !ctx.answered(q.id));
+}
+
+/** Every fact in the chain, by id (steps may cite each other's facts). */
+export function chainFacts(chain: Chain): Map<string, Fact> {
+  const map = new Map<string, Fact>();
+  for (const s of chain.steps) for (const f of s.research.facts) map.set(f.id, f);
+  return map;
+}
+
+export function factsById(chain: Chain, ids: string[]): Fact[] {
+  const all = chainFacts(chain);
+  return ids.map((id) => all.get(id)).filter((f): f is Fact => f !== undefined);
+}
+
+/** Fact ids a step's model cites under one context (cells, numbers, dissent). */
+export function citedFactIds(step: StepSpec, ctx: Ctx): string[] {
+  const m = step.model(ctx);
+  const ids = new Set<string>();
+  for (const row of Object.values(m.cells)) for (const cell of Object.values(row)) cell.factIds.forEach((i) => ids.add(i));
+  for (const n of m.numbers) n.factIds.forEach((i) => ids.add(i));
+  for (const d of step.research.dissent) d.factIds.forEach((i) => ids.add(i));
+  return [...ids];
+}
+
+/**
+ * A step ships only when it is built, all of its own facts are verified, and every fact it
+ * cites (from any step) is verified. Unverified steps show "Coming next".
+ */
+export function isShipped(chain: Chain, step: StepSpec): boolean {
+  if (!step.built || step.research.facts.length === 0) return false;
+  if (!step.research.facts.every((f) => f.status === "verified")) return false;
+  const all = chainFacts(chain);
+  const ctx = makeCtx(chain, emptyJourney());
+  return citedFactIds(step, ctx).every((id) => all.get(id)?.status === "verified");
+}
+
+export type StepStatus = "done" | "current" | "locked" | "not-needed" | "coming-next";
+
+/**
+ * Roadmap status for every step, in order. Steps that aren't shipped yet show "coming-next"
+ * and are skipped over, so the journey still works end to end with only some steps built.
+ */
+export function roadmap(chain: Chain, journey: Journey): { step: StepSpec; status: StepStatus; choice?: string }[] {
+  const ctx = makeCtx(chain, journey);
+  let blocked = false;
+  return chain.steps.map((step) => {
+    const choice = ctx.choice(step.id);
+    if (!step.needed(ctx)) return { step, status: "not-needed" as const };
+    if (!isShipped(chain, step)) return { step, status: "coming-next" as const };
+    if (blocked) return { step, status: "locked" as const };
+    if (choice) return { step, status: "done" as const, choice };
+    blocked = true;
+    return { step, status: "current" as const };
+  });
+}
+
+/** Can the user open this step now (done or current)? */
+export function canOpen(chain: Chain, journey: Journey, stepId: string): boolean {
+  const row = roadmap(chain, journey).find((r) => r.step.id === stepId);
+  return row?.status === "done" || row?.status === "current";
+}
+
+export type Ranked = { optionId: string; name: string; percent: number };
+
+export function rank(model: StepModel): Ranked[] {
+  const data = {
+    options: model.options,
+    criteria: model.criteria.map((c) => ({ ...c, kind: "rating" as const })),
+    scores: Object.fromEntries(
+      model.options.map((o) => [
+        o.id,
+        Object.fromEntries(model.criteria.map((c) => [c.id, model.cells[o.id][c.id].rating])),
+      ]),
+    ),
+  };
+  const order = new Map(model.options.map((o, i) => [o.id, i]));
+  return compare(data)
+    .map((r) => ({
+      optionId: r.optionId,
+      name: model.options[order.get(r.optionId)!].name,
+      percent: r.percent ?? 0,
+    }))
+    .sort((a, b) => b.percent - a.percent || order.get(a.optionId)! - order.get(b.optionId)!);
+}
+
+export function leaderOf(step: StepSpec, ctx: Ctx): string {
+  return rank(step.model(ctx))[0].optionId;
+}
+
+/** Same journey with one answer changed. */
+function withAnswer(journey: Journey, qid: string, aid: string): Journey {
+  return { ...journey, answers: { ...journey.answers, [qid]: aid } };
+}
+
+export type Argument = { criterion: string; why: string; facts: Fact[] };
+export type Flip = { questionId: string; ifText: string; optionId: string; name: string } | null;
+
+export type Verdict = {
+  ranked: Ranked[];
+  leader: Ranked;
+  runnerUp: Ranked;
+  margin: number;
+  confidence: "clear" | "close";
+  arguments: Argument[];
+  counter: { text: string; facts: Fact[]; whyItLoses: string } | null;
+  flip: Flip;
+  numbers: NumberLine[];
+  model: StepModel;
+};
+
+export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict {
+  const ctx = makeCtx(chain, journey);
+  const model = step.model(ctx);
+  const ranked = rank(model);
+  const [leader, runnerUp] = ranked;
+  const margin = leader.percent - runnerUp.percent;
+
+  // Arguments: where the leader beats the runner-up most, weighted by what the user said matters.
+  const L = model.cells[leader.optionId];
+  const R = model.cells[runnerUp.optionId];
+  const byEdge = [...model.criteria]
+    .map((c) => ({ c, edge: c.weight * (L[c.id].rating - R[c.id].rating), own: c.weight * L[c.id].rating }))
+    .sort((a, b) => b.edge - a.edge || b.own - a.own);
+  const picked = byEdge.filter((x) => x.edge > 0).slice(0, 3);
+  for (const x of byEdge) {
+    if (picked.length >= 2) break;
+    if (!picked.includes(x)) picked.push(x);
+  }
+  const args: Argument[] = picked.map(({ c }) => ({
+    criterion: c.name,
+    why: L[c.id].why,
+    facts: factsById(chain, L[c.id].factIds),
+  }));
+
+  const dissent = step.research.dissent.find((d) => d.optionId === leader.optionId);
+  const top = byEdge[0]?.c.name.toLowerCase() ?? "what matters to you";
+  const counter = dissent
+    ? {
+        text: dissent.text,
+        facts: factsById(chain, dissent.factIds),
+        whyItLoses:
+          margin > CLOSE_CALL_POINTS
+            ? `${leader.name} still comes out ${margin} points ahead of ${runnerUp.name} on what you told us matters, mostly ${top}.`
+            : `It's close: ${leader.name} is only ${margin} points ahead of ${runnerUp.name}. The edge comes from ${top}.`,
+      }
+    : null;
+
+  return {
+    ranked,
+    leader,
+    runnerUp,
+    margin,
+    confidence: margin <= CLOSE_CALL_POINTS ? "close" : "clear",
+    arguments: args,
+    counter,
+    flip: findFlip(chain, step, journey, leader.optionId, model),
+    numbers: model.numbers,
+    model,
+  };
+}
+
+/** The first single answer change (this step's questions first, then earlier ones it uses) that changes the leader. */
+export function findFlip(
+  chain: Chain,
+  step: StepSpec,
+  journey: Journey,
+  leaderId: string,
+  model = step.model(makeCtx(chain, journey)),
+): Flip {
+  const ctx = makeCtx(chain, journey);
+  const questions = allQuestions(chain);
+  const ids = [...stepQuestions(step, ctx).map((q) => q.id), ...step.uses];
+  for (const qid of ids) {
+    const q = questions.get(qid);
+    if (!q) continue;
+    const current = ctx.answer(qid);
+    for (const a of q.answers) {
+      if (a.id === current) continue;
+      const alt = makeCtx(chain, withAnswer(journey, qid, a.id));
+      const altLeader = leaderOf(step, alt);
+      if (altLeader !== leaderId) {
+        const name = model.options.find((o) => o.id === altLeader)?.name ?? altLeader;
+        return { questionId: qid, ifText: a.ifText, optionId: altLeader, name };
+      }
+    }
+  }
+  return null;
+}
+
+/** "Based on" list: earlier answers this step reuses, with the step they came from. */
+export function carried(chain: Chain, step: StepSpec, journey: Journey) {
+  const ctx = makeCtx(chain, journey);
+  return step.uses
+    .map((qid) => {
+      const from = chain.steps.find((s) => s.questions.some((q) => q.id === qid))!;
+      const q = from.questions.find((x) => x.id === qid)!;
+      if (!ctx.answered(qid)) return null;
+      const a = q.answers.find((x) => x.id === ctx.answer(qid))!;
+      return { questionId: qid, prompt: q.prompt, label: a.label, from };
+    })
+    .filter((x) => x !== null);
+}

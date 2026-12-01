@@ -1,0 +1,46 @@
+// Validates a journey read from (or about to be written to) decisions.data.
+// Only ids that exist in the chain spec survive, read via Object.hasOwn, and
+// every object is built fresh, so keys like "__proto__" can't do anything.
+
+import { allQuestions } from "./engine.ts";
+import type { Chain, Journey, StepId } from "./types.ts";
+
+const MAX_PRICE = 500_000;
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+export function isJourney(data: unknown): boolean {
+  return isRecord(data) && data.chain === "car" && data.version === 2;
+}
+
+export function sanitizeJourney(chain: Chain, data: unknown): Journey {
+  const out: Journey = { chain: "car", version: 2, answers: {}, choices: {}, prices: {} };
+  if (!isRecord(data)) return out;
+
+  const questions = allQuestions(chain);
+  const answers = isRecord(data.answers) ? data.answers : {};
+  for (const [qid, q] of questions) {
+    if (!Object.hasOwn(answers, qid)) continue;
+    const a = answers[qid];
+    if (typeof a === "string" && q.answers.some((x) => x.id === a)) out.answers = { ...out.answers, [qid]: a };
+  }
+
+  const choices = isRecord(data.choices) ? data.choices : {};
+  for (const step of chain.steps) {
+    if (!Object.hasOwn(choices, step.id)) continue;
+    const c = choices[step.id];
+    if (typeof c === "string" && step.allOptionIds.includes(c)) out.choices = { ...out.choices, [step.id as StepId]: c };
+  }
+
+  const prices = isRecord(data.prices) ? data.prices : {};
+  for (const id of chain.priceable) {
+    if (!Object.hasOwn(prices, id)) continue;
+    const p = prices[id];
+    if (typeof p === "number" && Number.isFinite(p) && p > 0 && p <= MAX_PRICE) {
+      out.prices = { ...out.prices, [id]: Math.round(p) };
+    }
+  }
+  return out;
+}

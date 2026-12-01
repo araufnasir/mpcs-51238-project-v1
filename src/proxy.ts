@@ -1,7 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-// Everything under /decisions requires a signed-in user.
-const isProtectedRoute = createRouteMatcher(["/decisions(.*)"]);
+// Saved decisions, journeys and the post-sign-in start page require a signed-in user.
+const isProtectedRoute = createRouteMatcher(["/decisions(.*)", "/d/(.*)", "/start(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
   if (isProtectedRoute(req)) await auth.protect();

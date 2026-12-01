@@ -1,0 +1,93 @@
+// Types for a hand-built decision chain. Content lives in src/content/<chain>/;
+// the engine (engine.ts) turns a step spec + the user's answers into a verdict.
+
+import type { StepId, StepResearch, Unit } from "../../content/types.ts";
+
+export type { StepId };
+
+/** What gets saved in decisions.data for a v2 journey. */
+export type Journey = {
+  chain: "car";
+  version: 2;
+  answers: Record<string, string>; // questionId -> answerId (question ids are unique across the chain)
+  choices: Partial<Record<StepId, string>>; // stepId -> optionId the user went with
+  prices: Record<string, number>; // modelId -> price the user entered (usd)
+};
+
+export type AnswerSpec = {
+  id: string;
+  label: string; // what the button says
+  /** Completes "If ___, I'd recommend X instead." e.g. "you'd drive 4+ days a week" */
+  ifText: string;
+};
+
+export type QuestionSpec = {
+  id: string;
+  prompt: string;
+  help?: string;
+  answers: AnswerSpec[];
+  /** Used before the question is answered (for "show my work" and the content tests). Never shown as the user's answer. */
+  defaultAnswer: string;
+  /** Ask only when this returns true (e.g. depends on an earlier choice). */
+  askIf?: (ctx: Ctx) => boolean;
+};
+
+/** Read-only view of a journey that step code uses. Unanswered questions return their default. */
+export type Ctx = {
+  answer(questionId: string): string;
+  answered(questionId: string): boolean;
+  choice(step: StepId): string | undefined;
+  price(modelId: string): number | undefined;
+};
+
+export type Cell = {
+  rating: number; // 1-5, may have one decimal when computed from an amount
+  why: string; // plain sentence shown in arguments and "show my work"
+  factIds: string[];
+};
+
+export type NumberLine = {
+  id: string;
+  label: string;
+  value: number;
+  unit: Unit;
+  formula: string; // how the code computed it, in words
+  factIds: string[];
+};
+
+export type StepModel = {
+  options: { id: string; name: string }[];
+  criteria: { id: string; name: string; weight: number }[];
+  cells: Record<string, Record<string, Cell>>; // optionId -> criterionId -> cell
+  numbers: NumberLine[];
+};
+
+export type ChecklistItem = { text: string; factIds: string[] };
+
+export type StepSpec = {
+  id: StepId;
+  built: boolean; // false = placeholder, shown as "Coming next"
+  n: number;
+  short: string; // roadmap label, e.g. "Whether"
+  title: string; // the question this step answers, e.g. "Should you get a car at all?"
+  goal: string; // one line: what you'll have at the end of this step
+  allOptionIds: string[]; // every option this step can ever show (used to validate saved choices)
+  questions: QuestionSpec[]; // asked in this step, in order
+  uses: string[]; // question ids from earlier steps this step depends on
+  /** False when an earlier choice makes this step unnecessary (e.g. "no car"). */
+  needed(ctx: Ctx): boolean;
+  model(ctx: Ctx): StepModel;
+  optionBlurb: Record<string, string>; // one line per option, shown with the recommendation
+  nextStep(optionId: string, ctx: Ctx): string;
+  checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
+  research: StepResearch;
+};
+
+export type Chain = {
+  id: "car";
+  name: string;
+  steps: StepSpec[];
+  priceable: string[]; // model ids whose price the user may enter
+  /** True if a one-line description belongs to this chain. */
+  matches(line: string): boolean;
+};

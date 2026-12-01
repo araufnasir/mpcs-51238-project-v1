@@ -1,0 +1,65 @@
+# Facts to check by hand
+
+Fact-checkers reopened every URL on 2026-11-30. Each item below either **failed**, or **passed but comes from a secondary source** worth a second look. Fact ids are in `src/content/car/research/<step>.ts`.
+
+## Failed (not used by the app)
+
+- **`buy` › `carmax-return-window-10-days`**
+  - Source: a KBB article from April 2024.
+  - CarMax's own FAQ returned 403, so the current terms (days and miles) are unconfirmed.
+
+## Passed, from a secondary source
+
+### Step 1: Whether (used in the monthly-cost math)
+
+- **AAA cost components** (insurance $2,098, finance $1,184, license and fees $802, fuel 17.3¢/mi, maintenance 11.7¢/mi, total 86¢/mi)
+  - Source: CarPro's write-up of AAA's 2026 study.
+  - AAA's own release confirms only the total ($12,863), the 15,000 miles a year and depreciation ($4,422).
+- **Commute times** (26.5 min driving vs 49.5 min transit, `commute-minutes-*`)
+  - Source: an arXiv study's calculation from Census ACS tables, not a Census-published number.
+- **`kbb-miles-per-driver`** (12,200 miles a year)
+  - Source: KBB's own calculation from FHWA data.
+
+### Step 2: When
+
+- **`carmd-check-engine-repair-2025`** ($554)
+  - Source: an Aftermarket Matters article on CarMD's 2026 index, not CarMD's own page.
+
+### Step 3: Which (prices and fuel economy)
+
+- **`model-3-msrp`** ($36,990)
+  - Source: Motor1, **October 2025**. It's the most likely number to be out of date; check tesla.com.
+- **`corolla-msrp`, `corolla-mpg`**
+  - Source: a Toyota dealer blog quoting Toyota.
+- **`elantra-msrp`**
+  - Source: CarGurus. The price is derived: $23,870 minus the $1,245 destination charge.
+- **`equinox-ev-msrp`**
+  - Source: GM Authority. The price is derived: $37,195 minus the $1,800 destination charge.
+- **`ioniq-5-msrp`**
+  - Source: Consumer Auto.
+- **`rav4-mpg`**
+  - Source: Toyota's own estimate.
+  - There's no `rav4-destination` fact; the release didn't state it.
+- **`cx5-mpg`**
+  - Source: fueleconomy.gov, the only 2026 listing, which is 4WD (26 mpg).
+- **`seg-ev-*`**
+  - Source: AAA's *electric compact SUV* column, which the app also applies to the Model 3 sedan.
+
+### Step 4: Pay
+
+- **Edmunds figures** (84-month share, down payment, APR)
+  - Source: a financialcontent.com copy of the Edmunds press release; the GlobeNewswire original returned 403.
+
+### Step 5: Buy
+
+- **`nhtsa-vehicles-recalled-2024`** (29.3 million vehicles)
+  - Source: vehicle-safety.org citing NHTSA; NHTSA's own pages returned 403.
+
+## Looked for, not found (gaps the app works around)
+
+- Average rideshare trip cost and monthly parking cost.
+  - Step 1 says rides and rentals aren't priced.
+- FTC CARS Rule status (vacated by the 5th Circuit, Jan 2025).
+  - No page could be fetched, so the app doesn't mention it.
+- Pre-purchase inspection cost and dealer doc fee averages.
+  - No credible source was found.

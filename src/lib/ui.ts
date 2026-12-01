@@ -1,13 +1,20 @@
-// Shared Tailwind class strings so pages stay consistent without repeating them.
+// Shared Tailwind class strings so screens stay consistent.
+
+export const page = "mx-auto w-full max-w-xl px-5 py-10 sm:py-16";
 
 export const btn = {
   primary:
-    "inline-flex items-center justify-center rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background hover:opacity-90 disabled:opacity-50",
+    "inline-flex min-h-12 items-center justify-center rounded-full bg-accent px-6 text-base font-medium text-paper transition hover:bg-accent/90 disabled:opacity-60",
   secondary:
-    "inline-flex items-center justify-center rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium hover:bg-foreground/5 disabled:opacity-50",
-  danger:
-    "inline-flex items-center justify-center rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-600/10 dark:text-red-400",
+    "inline-flex min-h-12 items-center justify-center rounded-full border border-line bg-paper px-6 text-base font-medium text-ink transition hover:border-ink/30 disabled:opacity-60",
+  quiet: "text-sm font-medium text-muted underline decoration-line underline-offset-4 hover:text-ink",
+  danger: "rounded-full px-3 py-1.5 text-sm text-muted hover:bg-red-50 hover:text-red-700",
 };
 
 export const input =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-sm outline-none focus:border-foreground/60";
+  "w-full rounded-2xl border border-line bg-white px-4 py-3.5 text-base text-ink placeholder:text-muted/70 outline-none focus:border-accent";
+
+export const eyebrow = "text-xs font-medium uppercase tracking-[0.14em] text-muted";
+export const h1 = "font-serif text-[2rem] leading-[1.15] font-medium tracking-tight sm:text-[2.5rem]";
+export const h2 = "font-serif text-xl font-medium";
+export const card = "rounded-3xl border border-line bg-white/60 p-5 sm:p-6";

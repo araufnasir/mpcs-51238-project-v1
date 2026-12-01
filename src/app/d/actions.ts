@@ -1,0 +1,95 @@
+"use server";
+
+import { auth } from "@clerk/nextjs/server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { carChain } from "@/content/car/chain";
+import { canOpen, emptyJourney, getStep, makeCtx, stepQuestions } from "@/lib/engine/engine";
+import { sanitizeJourney } from "@/lib/engine/journey";
+import type { Journey } from "@/lib/engine/types";
+import { isUuid } from "@/lib/decision-data";
+import { loadJourney } from "@/lib/journeys";
+import { getSupabase } from "@/lib/supabase";
+
+// Every write runs as the signed-in Clerk user; RLS limits it to that user's rows.
+
+const MAX_LINE = 200;
+
+/** Home box: route the one-liner to the car chain, or say it isn't supported yet. */
+export async function startFromLine(formData: FormData) {
+  const line = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
+  if (!line) redirect("/");
+  if (!carChain.matches(line)) redirect(`/?unsupported=1&q=${encodeURIComponent(line)}`);
+  const { userId } = await auth();
+  if (!userId) redirect(`/start?q=${encodeURIComponent(line)}`);
+  await createJourney(line);
+}
+
+/** "Start the car decision" buttons (and /start after sign-in). */
+export async function startCar(formData: FormData) {
+  const line = String(formData.get("line") ?? "").trim().slice(0, MAX_LINE);
+  await createJourney(line && carChain.matches(line) ? line : "Should I get a car?");
+}
+
+async function createJourney(title: string) {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("decisions")
+    .insert({ title, data: emptyJourney() })
+    .select("id")
+    .single();
+  if (error) throw new Error("Could not start a decision. Please try again.");
+  redirect(`/d/${data.id}`);
+}
+
+async function save(id: string, journey: Journey) {
+  const supabase = await getSupabase();
+  const { data, error } = await supabase
+    .from("decisions")
+    .update({ data: sanitizeJourney(carChain, journey), updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
+  if (error || !data?.length) throw new Error("Could not save your answer. Please try again.");
+  revalidatePath(`/d/${id}`, "layout");
+  revalidatePath("/decisions");
+}
+
+/** One tap on an answer: save it, then go to the next question (or the verdict). */
+export async function answer(formData: FormData) {
+  const id = String(formData.get("id"));
+  const stepId = String(formData.get("step"));
+  const qid = String(formData.get("q"));
+  const aid = String(formData.get("a"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const step = getStep(carChain, stepId);
+  const { journey } = await loadJourney(id);
+  if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
+  const ctx = makeCtx(carChain, journey);
+  const q = stepQuestions(step, ctx).find((x) => x.id === qid);
+  if (!q || !q.answers.some((a) => a.id === aid)) throw new Error("Bad request");
+  await save(id, { ...journey, answers: { ...journey.answers, [qid]: aid } });
+  redirect(`/d/${id}/${step.id}`);
+}
+
+/** "Go with X": record the choice for this step and return to the roadmap. */
+export async function choose(formData: FormData) {
+  const id = String(formData.get("id"));
+  const stepId = String(formData.get("step"));
+  const optionId = String(formData.get("option"));
+  if (!isUuid(id)) throw new Error("Bad request");
+  const step = getStep(carChain, stepId);
+  const { journey } = await loadJourney(id);
+  if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
+  if (!step.allOptionIds.includes(optionId)) throw new Error("Bad request");
+  await save(id, { ...journey, choices: { ...journey.choices, [step.id]: optionId } });
+  redirect(`/d/${id}`);
+}
+
+export async function deleteJourney(formData: FormData) {
+  const id = String(formData.get("id"));
+  if (!isUuid(id)) return;
+  const supabase = await getSupabase();
+  const { error } = await supabase.from("decisions").delete().eq("id", id);
+  if (error) throw new Error("Could not delete this decision. Please try again.");
+  revalidatePath("/decisions");
+}
