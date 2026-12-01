@@ -32,3 +32,17 @@ export function amountsToRatings(values: Record<string, number>, lowerIsBetter =
 
 export const usd = (n: number) =>
   `$${Math.round(n).toLocaleString("en-US")}`;
+
+/** Interest paid in the first `upTo` months of an amortized loan. */
+export function interestPaid(principal: number, aprPercent: number, months: number, upTo: number): number {
+  const pay = loanPayment(principal, aprPercent, months);
+  const r = aprPercent / 100 / 12;
+  let balance = principal;
+  let interest = 0;
+  for (let m = 0; m < Math.min(upTo, months); m++) {
+    const i = balance * r;
+    interest += i;
+    balance -= pay - i;
+  }
+  return interest;
+}

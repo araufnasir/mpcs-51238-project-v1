@@ -23,7 +23,7 @@ test("questions are asked in order, one at a time, and skipped once answered", (
 test("someone who drives daily without transit is told to buy, with arguments and a flip", () => {
   const v = verdict(carChain, whether, j({ "drive-days": "most", transit: "no", miles: "typical", "keep-years": "long" }));
   assert.equal(v.leader.optionId, "buy");
-  assert.ok(v.arguments.length >= 2 && v.arguments.length <= 3);
+  assert.ok(v.arguments.length >= 1 && v.arguments.length <= 3);
   assert.ok(v.counter && v.counter.text.length > 0);
   assert.ok(v.numbers.every((n) => Number.isFinite(n.value)));
 });

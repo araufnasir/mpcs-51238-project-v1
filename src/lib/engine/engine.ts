@@ -183,9 +183,10 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     .map((c) => ({ c, edge: c.weight * (L[c.id].rating - R[c.id].rating), own: c.weight * L[c.id].rating }))
     .sort((a, b) => b.edge - a.edge || b.own - a.own);
   const picked = byEdge.filter((x) => x.edge > 0).slice(0, 3);
-  for (const x of byEdge) {
+  // Fill to two only with real strengths (4+ of 5), never with a weakness.
+  for (const x of [...byEdge].sort((a, b) => b.own - a.own)) {
     if (picked.length >= 2) break;
-    if (!picked.includes(x)) picked.push(x);
+    if (!picked.includes(x) && L[x.c.id].rating >= 4) picked.push(x);
   }
   const args: Argument[] = picked.map(({ c }) => ({
     criterion: c.name,
