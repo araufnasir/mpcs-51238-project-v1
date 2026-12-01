@@ -6,7 +6,7 @@ import type { Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
 import { amountsToRatings, usd } from "../../../lib/engine/math.ts";
 import { research } from "../research/which.ts";
 import { fact, maybeFact } from "../facts.ts";
-import { milesFor } from "./whether.ts";
+import { milesFor } from "./shared.ts";
 import type { Price } from "./shared.ts";
 
 const YEARS = 5;
@@ -56,8 +56,8 @@ export const BUDGET_CAP: Record<string, number> = {
 };
 
 export function segmentFor(ctx: Ctx): Segment {
-  if (ctx.answer("charging") === "yes") return "ev";
-  return ctx.answer("space") === "space" ? "compact-suv" : "compact-car";
+  const kind = ctx.answer("kind");
+  return kind === "electric" ? "ev" : kind === "room" ? "compact-suv" : "compact-car";
 }
 
 /** Listed price: new = MSRP plus destination (when sourced); used = CarGurus' average asking price. */
@@ -160,7 +160,7 @@ function model(ctx: Ctx): StepModel {
     options: versions.map((v) => ({ id: v.id, name: v.name })),
     criteria: [
       // Gas or charging is counted once, inside the 5-year total, so small fuel gaps aren't double-counted.
-      { id: "price", name: "Price today", weight: 2 },
+      { id: "price", name: "Price today", weight: 1 }, // budget is a hard filter, so the 5-year total leads
       { id: "total", name: `Total cost over ${YEARS} years`, weight: 5 },
     ],
     cells: Object.fromEntries(
@@ -284,26 +284,28 @@ export const which: StepSpec = {
       defaultAnswer: "new",
     },
     {
-      id: "space",
-      prompt: "Who rides with you, and what do you carry?",
+      id: "kind",
+      prompt: "What kind of car do you need?",
       answers: [
-        { id: "small", label: "Mostly me, maybe one more", ifText: "it were mostly just you and one passenger" },
-        { id: "space", label: "Family, friends or lots of gear", ifText: "you needed room for family or gear" },
+        { id: "small", label: "Small: mostly me, maybe one more", ifText: "a small car would do" },
+        { id: "room", label: "Room for family or gear", ifText: "you needed room for family or gear" },
+        { id: "electric", label: "Electric: I can charge at home", ifText: "you wanted electric and could charge at home" },
       ],
       defaultAnswer: "small",
     },
     {
-      id: "charging",
-      prompt: "Could you charge an electric car at home?",
-      help: "A garage or driveway with an outlet.",
+      id: "miles",
+      prompt: "About how many miles a year would you drive?",
+      help: "The typical US driver drives about 12,000.",
       answers: [
-        { id: "yes", label: "Yes", ifText: "you could charge at home" },
-        { id: "no", label: "No, or not sure", ifText: "you couldn't charge at home" },
+        { id: "low", label: "Under 10,000", ifText: "you drove under 10,000 miles a year" },
+        { id: "typical", label: "About 12,000", ifText: "you drove about 12,000 miles a year" },
+        { id: "high", label: "15,000 or more", ifText: "you drove 15,000 or more miles a year" },
       ],
-      defaultAnswer: "no",
+      defaultAnswer: "typical",
     },
   ],
-  uses: ["miles"],
+  uses: [],
   needed: (ctx) => ctx.choice("whether") !== "nocar",
   model,
   optionBlurb: Object.fromEntries(VERSIONS.map((v) => [v.id, `Shortlist the ${v.name} and test-drive it against the runner-up.`])),

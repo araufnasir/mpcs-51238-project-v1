@@ -21,3 +21,11 @@ export function yearsKept(ctx: Ctx): number {
   const a = ctx.answer("keep-years");
   return a === "short" ? 3 : a === "long" ? 7 : 5;
 }
+
+/** Miles a year for each answer to the "miles" question (asked in step 3). "typical" uses KBB's per-driver average. */
+export function milesFor(ctx: Ctx): number {
+  const a = ctx.answer("miles");
+  if (a === "low") return 8000;
+  if (a === "high") return fact("aaa-miles-per-year-assumed"); // AAA's 15,000
+  return fact("kbb-miles-per-driver");
+}

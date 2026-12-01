@@ -173,6 +173,8 @@ export type Verdict = {
   confidence: "clear" | "close";
   /** One sentence: the first sentence of the strongest reason. */
   summary: string;
+  /** Set when the answers pull in opposite directions; forces a close call. */
+  conflict?: string;
   arguments: Argument[];
   counter: { text: string; facts: Fact[]; whyItLoses: string };
   flip: Flip;
@@ -207,6 +209,7 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     facts: factsById(chain, L[c.id].factIds),
   }));
 
+  const conflict = step.conflict?.(ctx);
   const against = step.against(leader.optionId, ctx);
   const top = byEdge[0]?.c.name.toLowerCase() ?? "what matters to you";
   const counter = {
@@ -225,7 +228,8 @@ export function verdict(chain: Chain, step: StepSpec, journey: Journey): Verdict
     leader,
     runnerUp,
     margin,
-    confidence: margin <= CLOSE_CALL_POINTS ? "close" : "clear",
+    confidence: margin <= CLOSE_CALL_POINTS || conflict ? "close" : "clear",
+    conflict,
     summary: firstSentence(args[0]?.why ?? ""),
     arguments: args,
     counter,

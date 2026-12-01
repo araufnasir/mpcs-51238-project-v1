@@ -4,9 +4,8 @@ import type { Ctx, StepModel, StepSpec } from "../../../lib/engine/types.ts";
 import { amountsToRatings, interestPaid, loanPayment, usd } from "../../../lib/engine/math.ts";
 import { research } from "../research/pay.ts";
 import { fact } from "../facts.ts";
-import { carPrice, yearsKept } from "./shared.ts";
+import { carPrice, milesFor, yearsKept } from "./shared.ts";
 import { choseUsed, chosenModelPrice } from "./which.ts";
-import { milesFor } from "./whether.ts";
 
 const LOAN_MONTHS = 60;
 
@@ -86,22 +85,17 @@ function numbers(ctx: Ctx) {
   };
 }
 
-function optionsFor(ctx: Ctx) {
-  const all = {
-    cash: { id: "cash", name: "Pay cash" },
-    loan: { id: "loan", name: "Take a loan" },
-    lease: { id: "lease", name: "Lease it" },
-  };
-  const step1 = ctx.choice("whether");
-  // You chose to lease in step 1: check it against financing a purchase. Chose to buy: cash or loan.
-  if (step1 === "lease") return [all.lease, all.loan];
-  if (step1 === "buy") return [all.cash, all.loan];
-  return [all.cash, all.loan, all.lease];
-}
+// Buy vs lease is decided here, by keep time, miles, down payment and credit; never by how much you
+// depend on a car (that was step 1).
+const OPTIONS = [
+  { id: "cash", name: "Buy it with cash" },
+  { id: "loan", name: "Buy it with a loan" },
+  { id: "lease", name: "Lease it" },
+];
 
 function model(ctx: Ctx): StepModel {
   const n = numbers(ctx);
-  const options = optionsFor(ctx);
+  const options = OPTIONS;
   const ids = options.map((o) => o.id) as ("cash" | "loan" | "lease")[];
   const cost = amountsToRatings(Object.fromEntries(ids.map((id) => [id, n.cost[id]])));
   const savings = ctx.answer("savings");
@@ -248,6 +242,16 @@ export const pay: StepSpec = {
   allOptionIds: ["cash", "loan", "lease"],
   questions: [
     {
+      id: "keep-years",
+      prompt: "How long would you keep the car?",
+      answers: [
+        { id: "short", label: "3 years or less", ifText: "you only kept it 3 years or less" },
+        { id: "mid", label: "4–6 years", ifText: "you kept it 4–6 years" },
+        { id: "long", label: "7 years or more", ifText: "you kept it 7 years or more" },
+      ],
+      defaultAnswer: "mid",
+    },
+    {
       id: "savings",
       prompt: "If you paid the full price in cash, would you still have 3 to 6 months of expenses saved?",
       answers: [
@@ -255,7 +259,6 @@ export const pay: StepSpec = {
         { id: "no", label: "No, or not sure", ifText: "paying cash would drain your emergency savings" },
       ],
       defaultAnswer: "no",
-      askIf: (ctx) => ctx.choice("whether") !== "lease",
     },
     {
       id: "credit",
@@ -281,7 +284,7 @@ export const pay: StepSpec = {
       defaultAnswer: "average",
     },
   ],
-  uses: ["keep-years", "miles"],
+  uses: ["miles"],
   needed: (ctx) => ctx.choice("whether") !== "nocar",
   model,
   optionBlurb: {

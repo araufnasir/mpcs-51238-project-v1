@@ -153,7 +153,7 @@ function model(ctx: Ctx): StepModel {
 function checklist(optionId: string, ctx: Ctx): ChecklistItem[] {
   const used = choseUsed(ctx);
   const paying = ctx.choice("pay");
-  const lease = paying === "lease" || ctx.choice("whether") === "lease";
+  const lease = paying === "lease";
   const items: ChecklistItem[] = [
     {
       text: "Get the out-the-door price in writing, with taxes and fees included, before you go. Compare sellers on that number.",

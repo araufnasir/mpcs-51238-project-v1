@@ -48,6 +48,7 @@ export function VerdictScreen({
     from: c.from.n,
   }));
   const checklist = step.checklist?.(v.leader.optionId, ctx) ?? [];
+  const secondary = step.secondary?.(v.leader.optionId);
   const allFacts: Fact[] = [
     ...v.arguments.flatMap((a) => a.facts),
     ...v.counter.facts,
@@ -84,6 +85,7 @@ export function VerdictScreen({
           {v.confidence === "clear" ? "Clear lead" : "Close call"}
         </span>
       </p>
+      {v.conflict ? <p className="mt-3 text-sm text-muted">Your answers point both ways: {v.conflict}</p> : null}
 
       {chosen && chosen !== v.leader.optionId ? (
         <p className="mt-4 rounded-2xl bg-stone px-4 py-3 text-sm">{overrideNote(chosenName ?? chosen)}</p>
@@ -97,6 +99,17 @@ export function VerdictScreen({
           {chosen === v.leader.optionId ? `Keep: ${v.leader.name}` : `Choose: ${v.leader.name}`}
         </SubmitButton>
       </form>
+      {secondary ? (
+        <form action={choose} className="mt-3">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="step" value={step.id} />
+          <input type="hidden" name="option" value={secondary.optionId} />
+          <input type="hidden" name="next" value={secondary.next} />
+          <SubmitButton className={`${btn.secondary} w-full sm:w-auto`} pendingText="Saving…">
+            {secondary.label}
+          </SubmitButton>
+        </form>
+      ) : null}
       <OverrideChoices
         action={choose}
         id={id}

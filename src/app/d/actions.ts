@@ -85,7 +85,11 @@ export async function choose(formData: FormData) {
   if (!step || !canOpen(carChain, journey, step.id)) redirect(`/d/${id}`);
   // Only options this step is actually showing for these answers (e.g. not another segment's model).
   if (!step.model(makeCtx(carChain, journey)).options.some((o) => o.id === optionId)) throw new Error("Bad request");
-  await save(id, { ...journey, choices: { ...journey.choices, [step.id]: optionId } });
+  const next = { ...journey, choices: { ...journey.choices, [step.id]: optionId } };
+  await save(id, next);
+  // e.g. "Explore buying a car anyway" goes straight on to step 2.
+  const goTo = getStep(carChain, String(formData.get("next") ?? ""));
+  if (goTo && canOpen(carChain, sanitizeJourney(carChain, next), goTo.id)) redirect(`/d/${id}/${goTo.id}`);
   redirect(`/d/${id}`);
 }
 

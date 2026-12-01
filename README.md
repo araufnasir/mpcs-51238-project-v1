@@ -7,14 +7,15 @@ A decisive advisor for big decisions, starting with one, done end to end: **gett
 ## The journey
 1. **Home:** say what you're deciding. Car-related lines start the car chain; anything else gets "not supported yet".
 2. **Roadmap:** five steps, each marked done, up now, or not needed (e.g. "no car" ends the chain).
-   - **Whether:** buy, lease, or no car
+   - **Whether:** get a car, or go without one (transit, rideshare or car-share)
    - **When:** now, within ~3 months, or wait
-   - **Which:** 3 models in the segment your answers point to
-   - **Pay:** cash, loan, or lease
+   - **Which:** models within your budget, new or about 3 years old
+   - **Pay:** buy with cash, buy with a loan, or lease
    - **Buy:** dealer, online, or private seller, plus your checklist
-3. **Questions:** 2–4 per step, one per screen, one tap each, with no scores shown. Answers carry forward: Step 1's mileage feeds Steps 3 and 4, and Step 4's choice shapes Step 5's checklist.
+3. **Questions:** 2–4 per step, one per screen, one tap each, with no scores shown. Each is asked where it's first needed and carried forward: Step 3's mileage and new-vs-used feed Steps 4 and 5, and Step 4's choice shapes Step 5's checklist.
 4. **Verdict**, all at once:
-   - the recommendation, with **Clear lead** or **Close call**
+   - the recommendation, with **Clear lead** or **Close call** (always a close call when your answers point both ways)
+   - "I'd rather choose something else"; "No car" also offers "Explore buying a car anyway"
    - 2–3 reasons with source links and dates
    - the strongest case against it, and why it still wins
    - what would change my mind

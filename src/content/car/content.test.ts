@@ -141,7 +141,7 @@ test("step 3 never shortlists a car over budget, and says so when it falls back"
     }
   }
   // Under $20k no new car fits: the shortlist is used, with a notice.
-  const j = { ...emptyJourney(), answers: { budget: "under20", "new-used": "new", space: "small", charging: "no" } };
+  const j = { ...emptyJourney(), answers: { budget: "under20", "new-used": "new", kind: "small" } };
   const list = shortlist(makeCtx(carChain, j));
   assert.ok(list.versions.length >= 2 && list.versions.every((v) => v.used));
   assert.ok(list.notice);
@@ -154,11 +154,11 @@ test("step 3 never shortlists a car over budget, and says so when it falls back"
 test("step 3's choice carries into step 4: its price, and used-car loan rates for a used car", () => {
   const pay = carChain.steps.find((s) => s.id === "pay")!;
   const base = { ...emptyJourney(), answers: { credit: "good", savings: "no" } };
-  const used = pay.model(makeCtx(carChain, { ...base, choices: { whether: "buy" as const, which: "cx5-used" } }));
+  const used = pay.model(makeCtx(carChain, { ...base, choices: { whether: "car" as const, which: "cx5-used" } }));
   const price = used.numbers.find((n) => n.id === "price")!;
   assert.equal(price.value, 24496);
   assert.ok(used.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-used-prime"));
-  const fresh = pay.model(makeCtx(carChain, { ...base, choices: { whether: "buy" as const, which: "cx5" }, prices: { cx5: 30000 } }));
+  const fresh = pay.model(makeCtx(carChain, { ...base, choices: { whether: "car" as const, which: "cx5" }, prices: { cx5: 30000 } }));
   assert.equal(fresh.numbers.find((n) => n.id === "price")!.value, 30000);
   assert.ok(fresh.numbers.find((n) => n.id === "loan-payment")!.factIds.includes("experian-apr-new-prime"));
 });
@@ -183,7 +183,7 @@ test("step 4 copy is accurate: 'average' rate when credit is unknown, depreciati
   const j = (credit: string, which: string) => ({
     ...emptyJourney(),
     answers: { "keep-years": "short", credit, savings: "no", down: "average" },
-    choices: { whether: "buy" as const, which },
+    choices: { whether: "car" as const, which },
   });
   const unsure = pay.model(makeCtx(carChain, j("unsure", "elantra")));
   assert.match(unsure.cells.loan.cost.why, /the 6\.35% average/);
@@ -193,4 +193,26 @@ test("step 4 copy is accurate: 'average' rate when credit is unknown, depreciati
   const dep = unsure.numbers.find((n) => n.id === "depreciation")!;
   assert.equal(dep.value, Math.round(23870 * 0.39));
   assert.match(unsure.cells.loan.cushion.why, /Assuming the average down payment/);
+});
+
+test("how much you depend on a car never changes buy vs lease in step 4", () => {
+  const pay = carChain.steps.find((s) => s.id === "pay")!;
+  for (const j of journeysFor(pay)) {
+    const leaders = new Set(
+      ["few", "some", "most"].flatMap((days) =>
+        ["yes", "partly", "no"].map((transit) =>
+          leaderOf(pay, makeCtx(carChain, { ...j, answers: { ...j.answers, "drive-days": days, transit } })),
+        ),
+      ),
+    );
+    assert.equal(leaders.size, 1, `step 4 changed with step 1 dependence: ${[...leaders]}`);
+  }
+});
+
+test("keeping a car 7+ years at under 10,000 miles never returns lease", () => {
+  const pay = carChain.steps.find((s) => s.id === "pay")!;
+  for (const j of journeysFor(pay)) {
+    const answers = { ...j.answers, "keep-years": "long", miles: "low" };
+    assert.notEqual(leaderOf(pay, makeCtx(carChain, { ...j, answers })), "lease");
+  }
 });

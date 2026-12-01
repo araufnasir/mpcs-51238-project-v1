@@ -9,7 +9,7 @@ import { OVERRIDE_LABEL, OverrideChoices, overrideNote } from "./override-choice
 const noop = () => {};
 
 test("every step's verdict renders the override control with the other options as one-tap choices", () => {
-  const journey = { ...emptyJourney(), choices: { whether: "buy" as const, which: "cx5-used" } };
+  const journey = { ...emptyJourney(), choices: { whether: "car" as const, which: "cx5-used" } };
   for (const step of carChain.steps) {
     const v = verdict(carChain, step, journey);
     const others = v.ranked.filter((r) => r.optionId !== v.leader.optionId);
@@ -28,22 +28,26 @@ test("every step's verdict renders the override control with the other options a
   }
 });
 
-test("an overridden choice is recorded and carries forward: lease in step 1 is checked against a loan in step 4", () => {
-  // Answers that make "buy" the recommendation in step 1...
-  const answers = { "drive-days": "most", transit: "no", miles: "typical", "keep-years": "long" };
+test("an overridden choice is recorded and carries forward", () => {
   const whether = carChain.steps[0];
-  assert.equal(verdict(carChain, whether, { ...emptyJourney(), answers }).leader.optionId, "buy");
-  // ...but the person goes with lease.
-  const journey = { ...emptyJourney(), answers, choices: { whether: "lease" as const } };
-  assert.equal(roadmap(carChain, journey)[0].choice, "lease");
-  const pay = carChain.steps.find((s) => s.id === "pay")!;
-  const ids = pay.model(makeCtx(carChain, journey)).options.map((o) => o.id);
-  assert.deepEqual(ids, ["lease", "loan"]);
-  // On revisit, step 1 still recommends buy and says the choice was theirs.
-  const v = verdict(carChain, whether, journey);
-  assert.equal(v.leader.optionId, "buy");
+  // Answers that recommend "No car"...
+  const answers = { "drive-days": "few", transit: "yes" };
+  assert.equal(verdict(carChain, whether, { ...emptyJourney(), answers }).leader.optionId, "nocar");
+  // ...but the person goes with "Get a car": steps 2-5 open up, step 2 is next.
+  const journey = { ...emptyJourney(), answers, choices: { whether: "car" as const } };
+  const rows = roadmap(carChain, journey);
+  assert.equal(rows[0].choice, "car");
+  assert.equal(rows[1].status, "current");
+  assert.ok(rows.slice(1).every((r) => r.status !== "not-needed"));
+  // On revisit, step 1 still recommends No car and says the choice was theirs.
+  assert.equal(verdict(carChain, whether, journey).leader.optionId, "nocar");
   assert.equal(
-    overrideNote("Lease a car"),
-    "You went with Lease a car. That's your call; this is what your current answers point to.",
+    overrideNote("Get a car"),
+    "You went with Get a car. That's your call; this is what your current answers point to.",
   );
+  // Overriding step 4 to Lease carries into step 5's checklist (lease mileage terms).
+  const buy = carChain.steps.find((s) => s.id === "buy")!;
+  const leased = { ...journey, choices: { ...journey.choices, which: "cx5", pay: "lease" as const } };
+  const items = buy.checklist!("dealer", makeCtx(carChain, leased)).map((c) => c.text);
+  assert.ok(items.some((t) => /mileage limit/.test(t)));
 });

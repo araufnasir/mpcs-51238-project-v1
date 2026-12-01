@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { carChain } from "@/content/car/chain";
 import { makeCtx, roadmap, type StepStatus } from "@/lib/engine/engine";
+import { choose } from "@/app/d/actions";
+import { SubmitButton } from "@/components/submit-button";
 import { loadJourney } from "@/lib/journeys";
 import { btn, eyebrow, h1, page } from "@/lib/ui";
 
@@ -49,6 +51,7 @@ export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
           <p className="mt-1 text-lg leading-relaxed">
             {carChain.planNext(ctx, (s) => nameOf(s, ctx.choice(s)))}
           </p>
+          {journey.choices.whether === "nocar" ? <ExploreAnyway id={id} /> : null}
         </section>
       ) : (
         <p className="mt-4 text-lg leading-relaxed text-muted">
@@ -115,5 +118,20 @@ export default async function Roadmap({ params }: PageProps<"/d/[id]">) {
         </Link>
       ) : null}
     </div>
+  );
+}
+
+/** After "No car", the journey isn't a dead end: one tap switches to "Get a car" and opens step 2. */
+function ExploreAnyway({ id }: { id: string }) {
+  return (
+    <form action={choose} className="mt-5">
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="step" value="whether" />
+      <input type="hidden" name="option" value="car" />
+      <input type="hidden" name="next" value="when" />
+      <SubmitButton className={btn.secondary} pendingText="Saving…">
+        Explore a car anyway
+      </SubmitButton>
+    </form>
   );
 }

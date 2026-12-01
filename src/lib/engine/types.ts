@@ -86,6 +86,10 @@ export type StepSpec = {
   /** Short case against each option for the verdict (1-2 sentences). The full dissent stays in research. */
   against(optionId: string, ctx: Ctx): { text: string; factIds: string[] };
   checklist?(optionId: string, ctx: Ctx): ChecklistItem[];
+  /** When two answers pull in opposite directions: names them ("you need a car most days, but ..."). */
+  conflict?(ctx: Ctx): string | undefined;
+  /** A secondary way forward shown under the verdict, e.g. "Explore buying a car anyway" after "No car". */
+  secondary?(leaderId: string): { label: string; optionId: string; next: StepId } | undefined;
   /** Name for any option id, even one not shown for the current answers. */
   optionName?(id: string): string | undefined;
   /** An earlier answer this step relies on, shown as "Using your Step n answer: X (change)". */
